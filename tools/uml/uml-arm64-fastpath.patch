@@ -1,7 +1,7 @@
 From 61affa769eb78ab57e02b26c050aa4b468e1496b Mon Sep 17 00:00:00 2001
 From: t <t@t>
 Date: Fri, 20 Nov 2026 06:29:49 +0000
-Subject: [PATCH 01/45] um/arm64: syscall-site fast path (wip)
+Subject: [PATCH 01/46] um/arm64: syscall-site fast path (wip)
 
 ---
  arch/arm64/um/Kconfig                       |  11 +
@@ -907,7 +907,7 @@ index 81fef1c9a..9d2abb892 100644
 From 66e35b2637ded74d09429b76bf0e0be61446500b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:17:58 +0000
-Subject: [PATCH 02/45] um/arm64: fastpath fixes (slot floor, stub-only
+Subject: [PATCH 02/46] um/arm64: fastpath fixes (slot floor, stub-only
  stores), any svc site, memfd physmem, spin 200
 
 ---
@@ -1217,7 +1217,7 @@ index e40bc4559..9b900dab3 100644
 From 0ea6dc1f62a352fd96bdbb01cd60964c73e8c5e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:36:39 +0000
-Subject: [PATCH 03/45] um: stub zygote with pre-filtered spare stubs
+Subject: [PATCH 03/46] um: stub zygote with pre-filtered spare stubs
  (stub_zygote=), spawn timing stat
 
 ---
@@ -1747,7 +1747,7 @@ index 58f6010ad..08e5938c0 100644
 From 83e6d333c3ee5f2c59c835bbeadd0f19e1451203 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:46:48 +0000
-Subject: [PATCH 04/45] um: stub_pin (kernel thread and stubs on separate host
+Subject: [PATCH 04/46] um: stub_pin (kernel thread and stubs on separate host
  CPUs, default on), spin backoff knob, umstat= timing
 
 ---
@@ -2079,7 +2079,7 @@ index d3be0657d..cc3ade229 100644
 From 5dd9cae82a8e9745db942e98d02f07ff28088c01 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:55:48 +0000
-Subject: [PATCH 05/45] um: our options default on (seccomp=auto, stub_exe next
+Subject: [PATCH 05/46] um: our options default on (seccomp=auto, stub_exe next
  to the binary, physmem_memfd=)
 
 ---
@@ -2187,7 +2187,7 @@ index bc129f59c..0683b9e5f 100644
 From 626953990d4aaf94a70896e6a46dd017b39bf0d5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 09:02:27 +0000
-Subject: [PATCH 06/45] um: SMP build (NR_CPUS 8): serialize start_userspace,
+Subject: [PATCH 06/46] um: SMP build (NR_CPUS 8): serialize start_userspace,
  no stub_pin with ncpus>1
 
 ---
@@ -2264,7 +2264,7 @@ index 3948eaaa5..7d59e8dc5 100755
 From 401d0a7c7b1658b11d359092f0312085a3d2f098 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 04:11:36 +0000
-Subject: [PATCH 07/45] um: stubs keep physmem open (no SCM_RIGHTS per map
+Subject: [PATCH 07/46] um: stubs keep physmem open (no SCM_RIGHTS per map
  batch, no empty recvmsg); umstat per-syscall breakdown
 
 ---
@@ -2512,7 +2512,7 @@ index b49db9ab2..edb488636 100644
 From ecad8dc068d9508230b226e473702dfe50077792 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:10:01 +0000
-Subject: [PATCH 08/45] um: stub_pin keeps stubs off little cores (capacity <
+Subject: [PATCH 08/46] um: stub_pin keeps stubs off little cores (capacity <
  half of the best remaining)
 
 ---
@@ -2669,7 +2669,7 @@ index 59a77a4d6..b2049492a 100644
 From 1e1d9ffdce6e558d987d5e01c48ed15d821638f3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:13:06 +0000
-Subject: [PATCH 09/45] um: with SMP too, keep the kernel and stubs on the fast
+Subject: [PATCH 09/46] um: with SMP too, keep the kernel and stubs on the fast
  CPUs (stub_pin)
 
 ---
@@ -2793,7 +2793,7 @@ index 7234568b1..26197dd3f 100644
 From f865a6c645c34817653558b08d08dd4de0c4b4b0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:22:36 +0000
-Subject: [PATCH 10/45] um: SMP: defer IPIs in the handler while IRQs are off
+Subject: [PATCH 10/46] um: SMP: defer IPIs in the handler while IRQs are off
  instead of a host sigprocmask per local_irq_disable/enable
 
 ---
@@ -3005,7 +3005,7 @@ index 13ebc8691..9fcabde8c 100644
 From 14c95bd6468020872d52f74757564b045a4b0448 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:41:39 +0000
-Subject: [PATCH 11/45] um: stub_pin falls back to /proc/cpuinfo CPU part when
+Subject: [PATCH 11/46] um: stub_pin falls back to /proc/cpuinfo CPU part when
  sysfs CPU capacity is unreadable
 
 ---
@@ -3091,7 +3091,7 @@ index 851b0ebfe..ae927dfac 100644
 From 5014909afdbed269c4d6d3ea673a91a544bfac01 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:42:16 +0000
-Subject: [PATCH 12/45] um: stub_pin: don't squeeze more vCPUs than fast host
+Subject: [PATCH 12/46] um: stub_pin: don't squeeze more vCPUs than fast host
  CPUs onto them
 
 ---
@@ -3126,7 +3126,7 @@ index ae927dfac..a992391cf 100644
 From 4f386e58824b51897ddb68712b0bf45de259031f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:51:45 +0000
-Subject: [PATCH 13/45] um: handoff spin yields every ~3us so a peer on the
+Subject: [PATCH 13/46] um: handoff spin yields every ~3us so a peer on the
  same host CPU can run (sched_yield allowed for stubs)
 
 ---
@@ -3237,7 +3237,7 @@ index a3feb673b..4a6a2fbf9 100644
 From dbc381085c3508845fe0009318252b4fdbec896c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 06:08:37 +0000
-Subject: [PATCH 14/45] um: keep one PROT_NONE anchor per 2MB of each stub so
+Subject: [PATCH 14/46] um: keep one PROT_NONE anchor per 2MB of each stub so
  the host keeps page tables between unmap and map (tlb_anchor=)
 
 ---
@@ -3525,7 +3525,7 @@ index c6e856d71..bc8942ac1 100644
 From 7f80cd9c78e8da95a03433e9a357b0c067ea70e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 06:17:10 +0000
-Subject: [PATCH 15/45] um: also anchor a 2MB chunk when an upper-level table
+Subject: [PATCH 15/46] um: also anchor a 2MB chunk when an upper-level table
  was unmapped
 
 Lone mappings (e.g. mmap/munmap loops) free the guest pmd/pud on munmap, so
@@ -3643,7 +3643,7 @@ index c58d950e6..5fd932320 100644
 From fe454a6176d9c2a6f71ee2c2476651d98496b433 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 06:48:30 +0000
-Subject: [PATCH 16/45] um: map guest RAM into stubs with MAP_POPULATE
+Subject: [PATCH 16/46] um: map guest RAM into stubs with MAP_POPULATE
  (stub_populate=)
 
 A 16K guest page on a 4K host took up to four host faults on first touch.
@@ -3750,7 +3750,7 @@ index bc8942ac1..ee1c2763b 100644
 From 6ee59eda1d6c6a5eeecda9c2a4555b7a0b743cac Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 08:52:24 +0000
-Subject: [PATCH 17/45] um/arm64: keep the fast-path frame out of the host
+Subject: [PATCH 17/46] um/arm64: keep the fast-path frame out of the host
  signal stack
 
 A SIGALRM taken while fast_busy is set but sp is still on the guest stack
@@ -3864,7 +3864,7 @@ index 0683b9e5f..2dda297e9 100644
 From ecbd6e7444f723efeec599eab1af989828c75eb2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 10:43:06 +0000
-Subject: [PATCH 18/45] um: don't wait for a zygote spare to boot in
+Subject: [PATCH 18/46] um: don't wait for a zygote spare to boot in
  start_userspace (stub_boot_async=)
 
 Overlaps the spare's wakeup with the rest of fork. SIGALRM is held back
@@ -4098,7 +4098,7 @@ index a992391cf..85cb1cc94 100644
 From b95b9fc45b3e7914a7295022084378f8fac9824c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 22 Nov 2026 05:06:00 +0000
-Subject: [PATCH 19/45] um: say why stub_pin did or did not pin
+Subject: [PATCH 19/46] um: say why stub_pin did or did not pin
  (os_pin_fast_cpus)
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
@@ -4163,7 +4163,7 @@ index 85cb1cc94..12fc49b26 100644
 From 4789142977580cc97d3677c49deae71fa8242c5e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 22 Nov 2026 05:06:02 +0000
-Subject: [PATCH 20/45] um: host character device passthrough (hostdev=)
+Subject: [PATCH 20/46] um: host character device passthrough (hostdev=)
 
 hostdev=<host path>,<guest name>,<major>:<minor>[,drm] makes a guest
 character device whose ioctls run on the host fd inside the caller's stub
@@ -5439,7 +5439,7 @@ index ee1c2763b..4d3040727 100644
 From 1002305cdde9e0d0f59ad92c2e696fafdb42b29f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 22 Nov 2026 05:37:35 +0000
-Subject: [PATCH 21/45] um: hostdev: host fds as guest files, host unix socket
+Subject: [PATCH 21/46] um: hostdev: host fds as guest files, host unix socket
  and shm devices
 
 PRIME, syncobj and dma-buf sync-file ioctls now run in the kernel process
@@ -6279,7 +6279,7 @@ index 000000000..0c4a1fe83
 From 6f5b809e1f351148f4b90c66f2e93c5638c749fb Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 01:18:37 +0000
-Subject: [PATCH 22/45] um/arm64: fastpath: page-align the slot search window
+Subject: [PATCH 22/46] um/arm64: fastpath: page-align the slot search window
 
 vm_unmapped_area() returns low_limit unchanged when the gap starts there, and
 low_limit was site - FP_RANGE, so for any site above 120 MiB the slot page
@@ -6338,7 +6338,7 @@ index 78e8e3dc3..cb0449bf6 100644
 From 6dc65df60584240050a08dfc3c602861bc64916b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 01:50:27 +0000
-Subject: [PATCH 23/45] um: cheaper fork: inherited accessed bit, mprotect
+Subject: [PATCH 23/46] um: cheaper fork: inherited accessed bit, mprotect
  sync, write-fault-around
 
 A Python fork()+waitpid() took about 105 guest page faults, each a host
@@ -6774,7 +6774,7 @@ index 77e0a9bf6..912e9129e 100644
 From e5ee8271c6cc2b2ad4045030157e3c1fcbb7dcaf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 03:25:05 +0000
-Subject: [PATCH 24/45] um: clone the parent's stub on fork
+Subject: [PATCH 24/46] um: clone the parent's stub on fork
 
 A forked mm used to start with a fresh stub and fault every inherited page
 back in. Let the parent's stub clone itself instead (STUB_SYSCALL_CLONE): the
@@ -7667,7 +7667,7 @@ index 912e9129e..bb1763749 100644
 From 904bc80c57603c01556b7aafee8147bf9c689a76 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 03:25:05 +0000
-Subject: [PATCH 25/45] um/arm64: fastpath: no fast return onto a read-only
+Subject: [PATCH 25/46] um/arm64: fastpath: no fast return onto a read-only
  stack page
 
 The fast return stores x16/x17 below the guest sp while fast_busy is set,
@@ -7799,7 +7799,7 @@ index 2011c7f2e..fbc31df9b 100644
 From a6cb2ddea6601b068c00e8a500b8f810ccfa0f7e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 05:00:16 +0000
-Subject: [PATCH 26/45] um: sched: keep a lone forked child on its parent's CPU
+Subject: [PATCH 26/46] um: sched: keep a lone forked child on its parent's CPU
 
 Waking another vCPU for the child is a host signal to a sleeping thread and
 the same again when the parent is woken to reap it. A child that is its
@@ -7856,7 +7856,7 @@ index 913630c0b..3104197d7 100644
 From 4babb600e1375cb131b30e931f7633a977548f1f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 05:00:16 +0000
-Subject: [PATCH 27/45] um: exec takes over the old mm's stub; cloned stubs
+Subject: [PATCH 27/46] um: exec takes over the old mm's stub; cloned stubs
  report in lazily
 
 exec made a new host process for the new mm and killed the old one. When
@@ -8157,7 +8157,7 @@ index fbc31df9b..82fa8a3a6 100644
 From f89e1727821951c9024522935a66148b1c57794a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 06:08:20 +0000
-Subject: [PATCH 28/45] um/arm64: clock_gettime and gettimeofday in the vDSO
+Subject: [PATCH 28/46] um/arm64: clock_gettime and gettimeofday in the vDSO
 
 In SECCOMP mode a guest clock_gettime() is a round trip to the UML kernel in
 another host process, about a microsecond. Make the architected counter the
@@ -8673,7 +8673,7 @@ index 6d719b8e5..3e81004b3 100644
 From e329375903d064990e5114fd3edfd835e3314665 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 06:24:50 +0000
-Subject: [PATCH 29/45] um: install the first page of a fresh anonymous mapping
+Subject: [PATCH 29/46] um: install the first page of a fresh anonymous mapping
  in mmap()
 
 A new private anonymous read-write mapping is nearly always written at its
@@ -8801,7 +8801,7 @@ index 6a00a28c9..d146a5f39 100644
 From ccac42772fb405028fc291c120fd319dc58123da Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 25 Nov 2026 06:33:09 +0000
-Subject: [PATCH 30/45] um: don't call strrchr from user code (glibc 2.43)
+Subject: [PATCH 30/46] um: don't call strrchr from user code (glibc 2.43)
 
 arch/um/Makefile renames strrchr for user objects; glibc 2.43 wraps it in
 a const-generic macro whose inner call then has no declaration.
@@ -8844,7 +8844,7 @@ index 82fa8a3a6..0301baaec 100644
 From 430b781b8914d070ee3802719aa38d8f80245738 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 25 Nov 2026 06:44:02 +0000
-Subject: [PATCH 31/45] um/arm64: leave FP registers in the stub frame across
+Subject: [PATCH 31/46] um/arm64: leave FP registers in the stub frame across
  syscalls
 
 get_stub_state and set_stub_state copied the 528-byte FPSIMD record on
@@ -9135,7 +9135,7 @@ index 0301baaec..d4641a909 100644
 From 85a3c7d6e132fe5ca4825748926acad0195bc77d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 25 Nov 2026 07:08:57 +0000
-Subject: [PATCH 32/45] um/arm64: take memcpy/memset/memmove/memcmp from glibc
+Subject: [PATCH 32/46] um/arm64: take memcpy/memset/memmove/memcmp from glibc
  too
 
 lib/string.c's versions are byte loops. On a glibc arm64 host a 16K
@@ -9184,7 +9184,7 @@ index 437043633..5bb0c1c89 100644
 From 87c70f8d7ccf37e0aaf350b36f489218b3b91c59 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 26 Nov 2026 03:24:17 +0000
-Subject: [PATCH 33/45] um: give each guest thread a host thread of its own in
+Subject: [PATCH 33/46] um: give each guest thread a host thread of its own in
  the stub
 
 Guest threads of one mm took turns on the stub's single host thread,
@@ -10412,7 +10412,7 @@ index 57e0e2834..cb7a7c7cb 100644
 From 4c49c7931b61e467bb7297f7386f548e539077f1 Mon Sep 17 00:00:00 2001
 From: gpt2 <gpt2@localhost>
 Date: Thu, 26 Nov 2026 05:16:04 +0000
-Subject: [PATCH 34/45] um: start a thread group's second live thread locally
+Subject: [PATCH 34/46] um: start a thread group's second live thread locally
 
 Thread creation followed by a join can wake another vCPU twice: once
 to start the child and once to wake the joiner from its futex. Each
@@ -10468,7 +10468,7 @@ index 3104197d7..2ef8114e6 100644
 From b027e2924f52f0124e6d411655823f578b9ca5ec Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 26 Nov 2026 22:47:55 +0000
-Subject: [PATCH 35/45] um: skip the fast-path thread lookup while only the
+Subject: [PATCH 35/46] um: skip the fast-path thread lookup while only the
  main thread runs
 
 thr_live counts the extra guest threads that own a host thread now. While
@@ -10564,7 +10564,7 @@ index b90c1d08f..94d64e6c9 100644
 From 2542e0bbbdb26cb4dcfde39723bdda749d131c9b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 01:01:43 +0000
-Subject: [PATCH 36/45] um: run a vfork child on its parent's vCPU
+Subject: [PATCH 36/46] um: run a vfork child on its parent's vCPU
 
 The parent sleeps until the child execs or exits, so waking the child on
 another vCPU only adds a cross-vCPU wakeup (a host signal) each way.
@@ -10611,7 +10611,7 @@ index 2ef8114e6..c318e1861 100644
 From da8a0fa332f57674113a13eddc46c6b3ef23dcc4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 02:07:43 +0000
-Subject: [PATCH 37/45] um: map 256K of page cache per file fault
+Subject: [PATCH 37/46] um: map 256K of page cache per file fault
 
 Each fault is a trap plus a host mmap in UML. 64K fault-around left 25%
 more faults on exec of a dynamic binary. Boot param fault_around_pages.
@@ -10654,7 +10654,7 @@ index bb1763749..b54093a50 100644
 From 6ce64924c6d408453bb26aaddcd048440d5c44ac Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 04:41:41 +0000
-Subject: [PATCH 38/45] um: map guest pages executable only with VM_EXEC
+Subject: [PATCH 38/46] um: map guest pages executable only with VM_EXEC
 
 UML had no exec bit, so every guest page reached the host PROT_EXEC.
 An arm64 host cleans the D-cache and invalidates the I-cache for each
@@ -10777,7 +10777,7 @@ index b77f8a254..a1c01e2af 100644
 From b4aba3d7553d2e07d6365889c81fc2f2256c38f6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 05:37:57 +0000
-Subject: [PATCH 39/45] um: read the clock less often in handoff spins
+Subject: [PATCH 39/46] um: read the clock less often in handoff spins
 
 On the Exynos 2400 a CNTVCT_EL0 read takes ~40ns, and reading it on
 every round of the stub<->kernel spin tripled the handoff round trip
@@ -10983,7 +10983,7 @@ index d4641a909..3878d9489 100644
 From dbc5a1a0866892803ce2f6289dab05e87db32f4c Mon Sep 17 00:00:00 2001
 From: claude <claude@localhost>
 Date: Fri, 27 Nov 2026 17:26:09 +0000
-Subject: [PATCH 40/45] um: a thread stub's late boot report no longer hangs
+Subject: [PATCH 40/46] um: a thread stub's late boot report no longer hangs
  the VM
 
 A new host thread (or cloned stub) can take a SIGALRM before its boot
@@ -11245,7 +11245,7 @@ index 3878d9489..7d9489b49 100644
 From b7264b2bee29342215e502d04726f1332140070f Mon Sep 17 00:00:00 2001
 From: build <build@reterminal>
 Date: Wed, 2 Dec 2026 03:21:47 +0000
-Subject: [PATCH 41/45] um/arm64: multithreaded fp_lazy, TPIDR_EL0 fastpath
+Subject: [PATCH 41/46] um/arm64: multithreaded fp_lazy, TPIDR_EL0 fastpath
  cache, RO-stack fast return
 
 ---
@@ -11635,7 +11635,7 @@ index 9c566caf7..9fb95e047 100644
 From b4dbf31483bfaa20d94c4bef86cad108bab2d660 Mon Sep 17 00:00:00 2001
 From: build <build@reterminal>
 Date: Wed, 2 Dec 2026 03:46:30 +0000
-Subject: [PATCH 42/45] um/arm64: fastpath: skip FPSIMD save/restore in stub
+Subject: [PATCH 42/46] um/arm64: fastpath: skip FPSIMD save/restore in stub
  via on-demand STUB_SYSCALL_SAVE_FP
 
 ---
@@ -12139,7 +12139,7 @@ index ee45c5ec1..7290d4d75 100644
 From acf3adcb795685016a8dcba8a13b93107d8fe444 Mon Sep 17 00:00:00 2001
 From: build <build@reterminal>
 Date: Wed, 2 Dec 2026 03:48:31 +0000
-Subject: [PATCH 43/45] um/arm64: support 4K guest pages with 16K stub code and
+Subject: [PATCH 43/46] um/arm64: support 4K guest pages with 16K stub code and
  32K stub data
 
 ---
@@ -12368,7 +12368,7 @@ index 131fe2005..597bd7a77 100644
 From 186f50842014c9291647e95cce3fa10e6d92da67 Mon Sep 17 00:00:00 2001
 From: build <build@reterminal>
 Date: Wed, 2 Dec 2026 04:52:03 +0000
-Subject: [PATCH 44/45] um/arm64: disable PAC/BTI (-mbranch-protection=none)
+Subject: [PATCH 44/46] um/arm64: disable PAC/BTI (-mbranch-protection=none)
  for SMP switch_threads
 
 ---
@@ -12400,7 +12400,7 @@ index 9f128e5bd..d48733183 100644
 From e5687b4d2ba7e74bf94e5a8a7629322a7d27bb71 Mon Sep 17 00:00:00 2001
 From: build <build@reterminal>
 Date: Wed, 2 Dec 2026 06:37:57 +0000
-Subject: [PATCH 45/45] um: fix set_ptes() advancing PFN by nr instead of 1
+Subject: [PATCH 45/46] um: fix set_ptes() advancing PFN by nr instead of 1
 
 ---
  arch/um/include/asm/pgtable.h | 2 +-
@@ -12419,6 +12419,50 @@ index 672571e3a..249d7bee6 100644
  	}
  
  	um_tlb_mark_sync(mm, addr, addr + length);
+-- 
+2.53.0
+
+
+From efd6b13d0d39e691a9cfe20cb8cf1b2b5de4e955 Mon Sep 17 00:00:00 2001
+From: build <build@reterminal>
+Date: Wed, 2 Dec 2026 09:01:54 +0000
+Subject: [PATCH 46/46] um: handle SIGBUS in SECCOMP stub and extract faultinfo
+ for relay_signal
+
+---
+ arch/um/kernel/skas/stub_exe.c  | 5 +++++
+ arch/um/os-Linux/skas/process.c | 2 +-
+ 2 files changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
+index c9c3e912e..cf3b0b405 100644
+--- a/arch/um/kernel/skas/stub_exe.c
++++ b/arch/um/kernel/skas/stub_exe.c
+@@ -213,6 +213,11 @@ noinline static void real_init(void)
+ 				    (unsigned long)&sa, 0, sizeof(sa.sa_mask));
+ 		if (res != 0)
+ 			stub_syscall1(__NR_exit, 20);
++
++		res = stub_syscall4(__NR_rt_sigaction, SIGBUS,
++				    (unsigned long)&sa, 0, sizeof(sa.sa_mask));
++		if (res != 0)
++			stub_syscall1(__NR_exit, 21);
+ 	}
+ 
+ 	/*
+diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
+index 7d9489b49..06dc16ff5 100644
+--- a/arch/um/os-Linux/skas/process.c
++++ b/arch/um/os-Linux/skas/process.c
+@@ -1529,7 +1529,7 @@ void userspace(struct uml_pt_regs *regs)
+ 
+ 			/* Fill in ORIG_RAX and extract fault information */
+ 			PT_SYSCALL_NR(regs->gp) = si->si_syscall;
+-			if (sig == SIGSEGV) {
++			if (sig == SIGSEGV || sig == SIGBUS) {
+ 				mcontext_t *mcontext = (void *)&proc_data->sigstack[proc_data->mctx_offset];
+ 
+ 				GET_FAULTINFO_FROM_MC(regs->faultinfo, mcontext);
 -- 
 2.53.0
 
