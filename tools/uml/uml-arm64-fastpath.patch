@@ -1,7 +1,7 @@
-From 122de0338bebb3e2117380206901c9d51aaa6ad2 Mon Sep 17 00:00:00 2001
+From 61affa769eb78ab57e02b26c050aa4b468e1496b Mon Sep 17 00:00:00 2001
 From: t <t@t>
 Date: Fri, 20 Nov 2026 06:29:49 +0000
-Subject: [PATCH 01/40] um/arm64: syscall-site fast path (wip)
+Subject: [PATCH 01/43] um/arm64: syscall-site fast path (wip)
 
 ---
  arch/arm64/um/Kconfig                       |  11 +
@@ -22,7 +22,7 @@ Subject: [PATCH 01/40] um/arm64: syscall-site fast path (wip)
  create mode 100644 arch/arm64/um/shared/sysdep/stub-fastpath.h
 
 diff --git a/arch/arm64/um/Kconfig b/arch/arm64/um/Kconfig
-index b9efdab28288..d7e5e9a70b04 100644
+index b9efdab28..d7e5e9a70 100644
 --- a/arch/arm64/um/Kconfig
 +++ b/arch/arm64/um/Kconfig
 @@ -104,3 +104,14 @@ config GENERIC_CSUM
@@ -41,7 +41,7 @@ index b9efdab28288..d7e5e9a70b04 100644
 +	  that enters the stub directly. Same idea as tawcroot's
 +	  TAWCROOT_FASTPATH. Boot with fastpath=0 to turn it off.
 diff --git a/arch/arm64/um/Makefile b/arch/arm64/um/Makefile
-index 751ffdb72997..dbfb943243f8 100644
+index 751ffdb72..dbfb94324 100644
 --- a/arch/arm64/um/Makefile
 +++ b/arch/arm64/um/Makefile
 @@ -8,6 +8,8 @@ obj-y = bugs.o cpuinfo.o delay.o fault.o mem.o ptrace.o \
@@ -55,7 +55,7 @@ index 751ffdb72997..dbfb943243f8 100644
  # properties of the aarch64 ELF ABI and of the instruction set, not of how the
 diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
 new file mode 100644
-index 000000000000..b120da2320f7
+index 000000000..b120da232
 --- /dev/null
 +++ b/arch/arm64/um/fastpath.c
 @@ -0,0 +1,293 @@
@@ -354,7 +354,7 @@ index 000000000000..b120da2320f7
 +}
 diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 new file mode 100644
-index 000000000000..f7d69352d9b0
+index 000000000..f7d69352d
 --- /dev/null
 +++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 @@ -0,0 +1,293 @@
@@ -652,7 +652,7 @@ index 000000000000..f7d69352d9b0
 +
 +#endif /* __SYSDEP_STUB_FASTPATH_H */
 diff --git a/arch/arm64/um/shared/sysdep/stub.h b/arch/arm64/um/shared/sysdep/stub.h
-index 9981ae6e1c51..d2767d8a1c59 100644
+index 9981ae6e1..d2767d8a1 100644
 --- a/arch/arm64/um/shared/sysdep/stub.h
 +++ b/arch/arm64/um/shared/sysdep/stub.h
 @@ -30,8 +30,17 @@
@@ -674,7 +674,7 @@ index 9981ae6e1c51..d2767d8a1c59 100644
  {
  	register long x8 __asm__("x8") = syscall;
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index e88b8155b70b..3781f75006c3 100644
+index e88b8155b..3781f7500 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -34,8 +34,19 @@ typedef struct mm_context {
@@ -698,7 +698,7 @@ index e88b8155b70b..3781f75006c3 100644
  	.context = {							\
  		.turnstile = __MUTEX_INITIALIZER(mm.context.turnstile),	\
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index a295eeaec679..319cf4e621c6 100644
+index a295eeaec..319cf4e62 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -118,6 +118,18 @@ struct stub_data {
@@ -721,7 +721,7 @@ index a295eeaec679..319cf4e621c6 100644
  	 * The handoff word, alone in a 64-byte slot. Both sides poll it now
  	 * (see stub-futex.h); if it shared a cacheline with anything the peer
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 2ef58ee9b91e..5ed098f4564b 100644
+index 2ef58ee9b..5ed098f45 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -55,6 +55,10 @@ int init_new_context(struct task_struct *task, struct mm_struct *mm)
@@ -747,7 +747,7 @@ index 2ef58ee9b91e..5ed098f4564b 100644
  	 * If init_new_context wasn't called, this will be
  	 * zero, resulting in a kill(0), which will result in the
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index c98b295a235f..8e31afd3e15d 100644
+index c98b295a2..8e31afd3e 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -90,10 +90,14 @@ stub_syscall_handler(void)
@@ -809,7 +809,7 @@ index c98b295a235f..8e31afd3e15d 100644
  stub_signal_restorer(void)
  {
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 002e62adee57..3ac6c4d0d1ad 100644
+index 002e62ade..3ac6c4d0d 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -185,17 +185,17 @@ noinline static void real_init(void)
@@ -862,7 +862,7 @@ index 002e62adee57..3ac6c4d0d1ad 100644
  		};
  		struct sock_fprog prog = {
 diff --git a/arch/um/kernel/skas/syscall.c b/arch/um/kernel/skas/syscall.c
-index d703771c448b..f387e8e70a76 100644
+index d703771c4..f387e8e70 100644
 --- a/arch/um/kernel/skas/syscall.c
 +++ b/arch/um/kernel/skas/syscall.c
 @@ -33,6 +33,10 @@ void handle_syscall(struct uml_pt_regs *r)
@@ -877,7 +877,7 @@ index d703771c448b..f387e8e70a76 100644
  		PT_REGS_SET_SYSCALL_RETURN(regs, -ENOSYS);
  
 diff --git a/arch/x86/um/shared/sysdep/stub_32.h b/arch/x86/um/shared/sysdep/stub_32.h
-index c8f5014ea35c..02d7f056e78e 100644
+index c8f5014ea..02d7f056e 100644
 --- a/arch/x86/um/shared/sysdep/stub_32.h
 +++ b/arch/x86/um/shared/sysdep/stub_32.h
 @@ -12,6 +12,7 @@
@@ -889,7 +889,7 @@ index c8f5014ea35c..02d7f056e78e 100644
  #define MMAP_OFFSET(o) ((o) >> UM_KERN_PAGE_SHIFT)
  
 diff --git a/arch/x86/um/shared/sysdep/stub_64.h b/arch/x86/um/shared/sysdep/stub_64.h
-index 81fef1c9ad03..9d2abb89254a 100644
+index 81fef1c9a..9d2abb892 100644
 --- a/arch/x86/um/shared/sysdep/stub_64.h
 +++ b/arch/x86/um/shared/sysdep/stub_64.h
 @@ -14,6 +14,7 @@
@@ -901,13 +901,13 @@ index 81fef1c9ad03..9d2abb89254a 100644
  #define MMAP_OFFSET(o) (o)
  
 -- 
-2.43.0
+2.53.0
 
 
-From c8d8a77cb91ed96de8dbff4da1d2120b1243f350 Mon Sep 17 00:00:00 2001
+From 66e35b2637ded74d09429b76bf0e0be61446500b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:17:58 +0000
-Subject: [PATCH 02/40] um/arm64: fastpath fixes (slot floor, stub-only
+Subject: [PATCH 02/43] um/arm64: fastpath fixes (slot floor, stub-only
  stores), any svc site, memfd physmem, spin 200
 
 ---
@@ -918,7 +918,7 @@ Subject: [PATCH 02/40] um/arm64: fastpath fixes (slot floor, stub-only
  4 files changed, 109 insertions(+), 40 deletions(-)
 
 diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
-index b120da2320f7..78e8e3dc3aae 100644
+index b120da232..78e8e3dc3 100644
 --- a/arch/arm64/um/fastpath.c
 +++ b/arch/arm64/um/fastpath.c
 @@ -13,10 +13,12 @@
@@ -1027,7 +1027,7 @@ index b120da2320f7..78e8e3dc3aae 100644
  }
  
 diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
-index f7d69352d9b0..06b266bbaa83 100644
+index f7d69352d..06b266bba 100644
 --- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
 +++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 @@ -82,6 +82,12 @@ _Static_assert(offsetof(struct stub_fast_frame, orig_sp) ==
@@ -1114,7 +1114,7 @@ index f7d69352d9b0..06b266bbaa83 100644
  }
  
 diff --git a/arch/um/os-Linux/mem.c b/arch/um/os-Linux/mem.c
-index 72f302f4d197..0c2b92c8ec82 100644
+index 72f302f4d..0c2b92c8e 100644
 --- a/arch/um/os-Linux/mem.c
 +++ b/arch/um/os-Linux/mem.c
 @@ -12,6 +12,7 @@
@@ -1189,7 +1189,7 @@ index 72f302f4d197..0c2b92c8ec82 100644
  	fd = open(tempdir, O_CLOEXEC | O_RDWR | O_EXCL | O_TMPFILE, 0700);
  	/*
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index e40bc4559003..9b900dab3408 100644
+index e40bc4559..9b900dab3 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -128,7 +128,7 @@ void wait_stub_done(int pid)
@@ -1211,13 +1211,13 @@ index e40bc4559003..9b900dab3408 100644
  void wait_stub_done_seccomp(struct mm_id *mm_idp, int running, int wait_sigsys)
  {
 -- 
-2.43.0
+2.53.0
 
 
-From 2c1f4618bca1daa15e70da5e702ff5a65c10296f Mon Sep 17 00:00:00 2001
+From 0ea6dc1f62a352fd96bdbb01cd60964c73e8c5e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:36:39 +0000
-Subject: [PATCH 03/40] um: stub zygote with pre-filtered spare stubs
+Subject: [PATCH 03/43] um: stub zygote with pre-filtered spare stubs
  (stub_zygote=), spawn timing stat
 
 ---
@@ -1230,7 +1230,7 @@ Subject: [PATCH 03/40] um: stub zygote with pre-filtered spare stubs
  6 files changed, 342 insertions(+), 11 deletions(-)
 
 diff --git a/arch/arm64/um/shared/sysdep/stub.h b/arch/arm64/um/shared/sysdep/stub.h
-index d2767d8a1c59..7b094c00bbff 100644
+index d2767d8a1..7b094c00b 100644
 --- a/arch/arm64/um/shared/sysdep/stub.h
 +++ b/arch/arm64/um/shared/sysdep/stub.h
 @@ -382,5 +382,6 @@ extern void stub_segv_handler(int, siginfo_t *, void *);
@@ -1241,7 +1241,7 @@ index d2767d8a1c59..7b094c00bbff 100644
  
  #endif /* __SYSDEP_STUB_H */
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 319cf4e621c6..38355e993a00 100644
+index 319cf4e62..38355e993 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -80,6 +80,13 @@ struct stub_spin_state {
@@ -1267,7 +1267,7 @@ index 319cf4e621c6..38355e993a00 100644
  	 * The handoff word, alone in a 64-byte slot. Both sides poll it now
  	 * (see stub-futex.h); if it shared a cacheline with anything the peer
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index 8e31afd3e15d..8da62cbfa395 100644
+index 8e31afd3e..8da62cbfa 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -252,6 +252,45 @@ stub_signal_interrupt(int sig, siginfo_t *info, void *p)
@@ -1317,7 +1317,7 @@ index 8e31afd3e15d..8da62cbfa395 100644
  stub_signal_restorer(void)
  {
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 3ac6c4d0d1ad..7c34aca910b4 100644
+index 3ac6c4d0d..7c34aca91 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -1,6 +1,9 @@
@@ -1449,7 +1449,7 @@ index 3ac6c4d0d1ad..7c34aca910b4 100644
  	} else {
  		stub_syscall4(__NR_ptrace, PTRACE_TRACEME, 0, 0, 0);
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 9b900dab3408..d3be0657d1a5 100644
+index 9b900dab3..d3be0657d 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -361,22 +361,21 @@ struct tramp_data {
@@ -1730,7 +1730,7 @@ index 9b900dab3408..d3be0657d1a5 100644
  		err = -errno;
  		printk(UM_KERN_ERR "%s : munmap failed, errno = %d\n",
 diff --git a/arch/x86/um/shared/sysdep/stub.h b/arch/x86/um/shared/sysdep/stub.h
-index 58f6010ade11..08e5938c0594 100644
+index 58f6010ad..08e5938c0 100644
 --- a/arch/x86/um/shared/sysdep/stub.h
 +++ b/arch/x86/um/shared/sysdep/stub.h
 @@ -100,5 +100,6 @@ extern void stub_segv_handler(int, siginfo_t *, void *);
@@ -1741,13 +1741,13 @@ index 58f6010ade11..08e5938c0594 100644
  
  #endif /* __SYSDEP_X86_STUB_H */
 -- 
-2.43.0
+2.53.0
 
 
-From bc2ab4b82f6acef01d0ede8bb123cc2771617c80 Mon Sep 17 00:00:00 2001
+From 83e6d333c3ee5f2c59c835bbeadd0f19e1451203 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:46:48 +0000
-Subject: [PATCH 04/40] um: stub_pin (kernel thread and stubs on separate host
+Subject: [PATCH 04/43] um: stub_pin (kernel thread and stubs on separate host
  CPUs, default on), spin backoff knob, umstat= timing
 
 ---
@@ -1759,7 +1759,7 @@ Subject: [PATCH 04/40] um: stub_pin (kernel thread and stubs on separate host
  5 files changed, 149 insertions(+), 9 deletions(-)
 
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 38355e993a00..0bba6ab11f5d 100644
+index 38355e993..0bba6ab11 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -87,6 +87,8 @@ struct stub_init_data {
@@ -1792,7 +1792,7 @@ index 38355e993a00..0bba6ab11f5d 100644
  	struct stub_spin_state stub_spin;	/* written by the stub only */
  
 diff --git a/arch/um/include/shared/skas/stub-futex.h b/arch/um/include/shared/skas/stub-futex.h
-index 43f318dcda8f..cc196aaafb8a 100644
+index 43f318dcd..cc196aaaf 100644
 --- a/arch/um/include/shared/skas/stub-futex.h
 +++ b/arch/um/include/shared/skas/stub-futex.h
 @@ -66,14 +66,15 @@ stub_futex_spin_budget(struct stub_spin_state *s, unsigned int spin_ticks)
@@ -1814,7 +1814,7 @@ index 43f318dcda8f..cc196aaafb8a 100644
  }
  
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index 8da62cbfa395..6053013796f5 100644
+index 8da62cbfa..605301379 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -121,6 +121,7 @@ stub_handoff(struct stub_data *d, int sig, siginfo_t *info, void *p)
@@ -1858,7 +1858,7 @@ index 8da62cbfa395..6053013796f5 100644
  		while (num_fds)
  			stub_syscall2(__NR_close, fd_map[--num_fds], 0);
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 7c34aca910b4..deac21daa08d 100644
+index 7c34aca91..deac21daa 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -120,6 +120,11 @@ noinline static void real_init(void)
@@ -1874,7 +1874,7 @@ index 7c34aca910b4..deac21daa08d 100644
  	if (init_data.zygote)
  		zygote_loop(&init_data);	/* returns in a new stub */
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index d3be0657d1a5..cc3ade2292ec 100644
+index d3be0657d..cc3ade229 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -147,6 +147,19 @@ static int __init uml_seccomp_spin_setup(char *line, int *add)
@@ -2073,13 +2073,13 @@ index d3be0657d1a5..cc3ade2292ec 100644
  				break;
  			case SIGSYS:
 -- 
-2.43.0
+2.53.0
 
 
-From bb5bff45121b48dc19017e60064af53b93afb90f Mon Sep 17 00:00:00 2001
+From 5dd9cae82a8e9745db942e98d02f07ff28088c01 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 07:55:48 +0000
-Subject: [PATCH 05/40] um: our options default on (seccomp=auto, stub_exe next
+Subject: [PATCH 05/43] um: our options default on (seccomp=auto, stub_exe next
  to the binary, physmem_memfd=)
 
 ---
@@ -2089,7 +2089,7 @@ Subject: [PATCH 05/40] um: our options default on (seccomp=auto, stub_exe next
  3 files changed, 41 insertions(+), 4 deletions(-)
 
 diff --git a/arch/um/os-Linux/mem.c b/arch/um/os-Linux/mem.c
-index 0c2b92c8ec82..8cabcffa43e2 100644
+index 0c2b92c8e..8cabcffa4 100644
 --- a/arch/um/os-Linux/mem.c
 +++ b/arch/um/os-Linux/mem.c
 @@ -130,15 +130,28 @@ static char * __init choose_tempdir(void)
@@ -2124,7 +2124,7 @@ index 0c2b92c8ec82..8cabcffa43e2 100644
  
  	fd = syscall(__NR_memfd_create, "uml-physmem", 1 /* MFD_CLOEXEC */);
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index cc3ade2292ec..d0c29566e575 100644
+index cc3ade229..d0c29566e 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -554,6 +554,29 @@ static int __init init_stub_exe_fd(void)
@@ -2158,7 +2158,7 @@ index cc3ade2292ec..d0c29566e575 100644
  		stub_exe_fd = open(stub_exe_path, O_RDONLY | O_CLOEXEC);
  		if (stub_exe_fd < 0)
 diff --git a/arch/um/os-Linux/start_up.c b/arch/um/os-Linux/start_up.c
-index bc129f59cb7e..0683b9e5fe04 100644
+index bc129f59c..0683b9e5f 100644
 --- a/arch/um/os-Linux/start_up.c
 +++ b/arch/um/os-Linux/start_up.c
 @@ -829,7 +829,7 @@ void  __init get_host_cpu_features(int (*line_helper_func)(char *line))
@@ -2181,13 +2181,13 @@ index bc129f59cb7e..0683b9e5fe04 100644
  
  extern long elf_aux_min_sigstack;
 -- 
-2.43.0
+2.53.0
 
 
-From d45f97a7f1fb413bb0680245c7740e8408ad7713 Mon Sep 17 00:00:00 2001
+From 626953990d4aaf94a70896e6a46dd017b39bf0d5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 20 Nov 2026 09:02:27 +0000
-Subject: [PATCH 06/40] um: SMP build (NR_CPUS 8): serialize start_userspace,
+Subject: [PATCH 06/43] um: SMP build (NR_CPUS 8): serialize start_userspace,
  no stub_pin with ncpus>1
 
 ---
@@ -2197,7 +2197,7 @@ Subject: [PATCH 06/40] um: SMP build (NR_CPUS 8): serialize start_userspace,
  3 files changed, 12 insertions(+), 1 deletion(-)
 
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 5ed098f4564b..49353ae6a927 100644
+index 5ed098f45..49353ae6a 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -21,6 +21,7 @@
@@ -2223,7 +2223,7 @@ index 5ed098f4564b..49353ae6a927 100644
  		printk(KERN_ERR "%s: start_userspace failed: %d\n",
  		       __func__, ret);
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index d0c29566e575..b49db9ab2eec 100644
+index d0c29566e..b49db9ab2 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -29,6 +29,7 @@
@@ -2245,7 +2245,7 @@ index d0c29566e575..b49db9ab2eec 100644
  	    __builtin_popcountl(m) < 2)
  		return 0;
 diff --git a/harness/build-bionic-termux.sh b/harness/build-bionic-termux.sh
-index 3948eaaa56ce..7d59e8dc57f8 100755
+index 3948eaaa5..7d59e8dc5 100755
 --- a/harness/build-bionic-termux.sh
 +++ b/harness/build-bionic-termux.sh
 @@ -28,7 +28,7 @@ common=(
@@ -2258,13 +2258,13 @@ index 3948eaaa56ce..7d59e8dc57f8 100755
  make "${common[@]}" -j"$JOBS"
  
 -- 
-2.43.0
+2.53.0
 
 
-From e18c1a4b619b0a049af77ab7b1dba30305f0619c Mon Sep 17 00:00:00 2001
+From 401d0a7c7b1658b11d359092f0312085a3d2f098 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 04:11:36 +0000
-Subject: [PATCH 07/40] um: stubs keep physmem open (no SCM_RIGHTS per map
+Subject: [PATCH 07/43] um: stubs keep physmem open (no SCM_RIGHTS per map
  batch, no empty recvmsg); umstat per-syscall breakdown
 
 ---
@@ -2276,7 +2276,7 @@ Subject: [PATCH 07/40] um: stubs keep physmem open (no SCM_RIGHTS per map
  5 files changed, 98 insertions(+), 9 deletions(-)
 
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 0bba6ab11f5d..8bfb5c8226ca 100644
+index 0bba6ab11..8bfb5c822 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -122,10 +122,21 @@ struct stub_syscall {
@@ -2302,7 +2302,7 @@ index 0bba6ab11f5d..8bfb5c8226ca 100644
  	/*
  	 * Syscall-site fast path (UML_FASTPATH, arm64). fast_busy is set while
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index 6053013796f5..b329557ac8f9 100644
+index 605301379..b329557ac 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -44,10 +44,12 @@ static __always_inline int syscall_handler(int fd_map[STUB_MAX_FDS])
@@ -2349,7 +2349,7 @@ index 6053013796f5..b329557ac8f9 100644
  
  void __section(".__syscall_stub")
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index deac21daa08d..a3feb673bf94 100644
+index deac21daa..a3feb673b 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -154,7 +154,13 @@ noinline static void real_init(void)
@@ -2368,7 +2368,7 @@ index deac21daa08d..a3feb673bf94 100644
  			stub_syscall1(__NR_exit, 13);
  	}
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index 66eaddc0599e..c6e856d71f76 100644
+index 66eaddc05..c6e856d71 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -5,6 +5,7 @@
@@ -2428,7 +2428,7 @@ index 66eaddc0599e..c6e856d71f76 100644
  	sc = syscall_stub_alloc(mm_idp);
  	sc->syscall = STUB_SYSCALL_MMAP;
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index b49db9ab2eec..edb488636459 100644
+index b49db9ab2..edb488636 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -211,6 +211,7 @@ void wait_stub_done_seccomp(struct mm_id *mm_idp, int running, int wait_sigsys)
@@ -2506,13 +2506,13 @@ index b49db9ab2eec..edb488636459 100644
  				handle_trap(regs);
  				break;
 -- 
-2.43.0
+2.53.0
 
 
-From d69aea858f5832ae3a356a7b9333cf1c3c68c69b Mon Sep 17 00:00:00 2001
+From ecad8dc068d9508230b226e473702dfe50077792 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:10:01 +0000
-Subject: [PATCH 08/40] um: stub_pin keeps stubs off little cores (capacity <
+Subject: [PATCH 08/43] um: stub_pin keeps stubs off little cores (capacity <
  half of the best remaining)
 
 ---
@@ -2521,7 +2521,7 @@ Subject: [PATCH 08/40] um: stub_pin keeps stubs off little cores (capacity <
  2 files changed, 70 insertions(+), 4 deletions(-)
 
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index edb488636459..7234568b1943 100644
+index edb488636..7234568b1 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -6,6 +6,7 @@
@@ -2613,7 +2613,7 @@ index edb488636459..7234568b1943 100644
  	       cpu, stub_cpumask);
  	return stub_cpumask;
 diff --git a/tools/um-arm64/harness/umnet.c b/tools/um-arm64/harness/umnet.c
-index 59a77a4d611c..b2049492a0ce 100644
+index 59a77a4d6..b2049492a 100644
 --- a/tools/um-arm64/harness/umnet.c
 +++ b/tools/um-arm64/harness/umnet.c
 @@ -47,7 +47,7 @@
@@ -2663,13 +2663,13 @@ index 59a77a4d611c..b2049492a0ce 100644
  			"[--ipv6-dns ADDR|none]] [--verbose] -- ./linux <args...>\n");
  		return 2;
 -- 
-2.43.0
+2.53.0
 
 
-From 2bb6ebd05cfea65778aa0eec9e9bef6a02867b9e Mon Sep 17 00:00:00 2001
+From 1e1d9ffdce6e558d987d5e01c48ed15d821638f3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:13:06 +0000
-Subject: [PATCH 09/40] um: with SMP too, keep the kernel and stubs on the fast
+Subject: [PATCH 09/43] um: with SMP too, keep the kernel and stubs on the fast
  CPUs (stub_pin)
 
 ---
@@ -2679,7 +2679,7 @@ Subject: [PATCH 09/40] um: with SMP too, keep the kernel and stubs on the fast
  3 files changed, 44 insertions(+), 24 deletions(-)
 
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index 24b56cde23a9..d3cf2ff3dc91 100644
+index 24b56cde2..d3cf2ff3d 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -306,6 +306,7 @@ extern void *os_epoll_get_data_pointer(int index);
@@ -2691,7 +2691,7 @@ index 24b56cde23a9..d3cf2ff3dc91 100644
  extern int os_add_epoll_fd(int events, int fd, void *data);
  extern int os_mod_epoll_fd(int events, int fd, void *data);
 diff --git a/arch/um/kernel/smp.c b/arch/um/kernel/smp.c
-index 6890b3bc14e1..63f91b424804 100644
+index 6890b3bc1..63f91b424 100644
 --- a/arch/um/kernel/smp.c
 +++ b/arch/um/kernel/smp.c
 @@ -240,14 +240,13 @@ void __init um_ncpus_init(void)
@@ -2717,7 +2717,7 @@ index 6890b3bc14e1..63f91b424804 100644
  
  void __init prefill_possible_map(void)
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 7234568b1943..26197dd3fc9b 100644
+index 7234568b1..26197dd3f 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -457,6 +457,40 @@ static int fastest_cpu(unsigned long m)
@@ -2787,13 +2787,13 @@ index 7234568b1943..26197dd3fc9b 100644
  	       cpu, stub_cpumask);
  	return stub_cpumask;
 -- 
-2.43.0
+2.53.0
 
 
-From 6f44d440009f7d5851b6ccdf06633aec1d3a367e Mon Sep 17 00:00:00 2001
+From f865a6c645c34817653558b08d08dd4de0c4b4b0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:22:36 +0000
-Subject: [PATCH 10/40] um: SMP: defer IPIs in the handler while IRQs are off
+Subject: [PATCH 10/43] um: SMP: defer IPIs in the handler while IRQs are off
  instead of a host sigprocmask per local_irq_disable/enable
 
 ---
@@ -2805,7 +2805,7 @@ Subject: [PATCH 10/40] um: SMP: defer IPIs in the handler while IRQs are off
  5 files changed, 53 insertions(+), 31 deletions(-)
 
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index d3cf2ff3dc91..e36fddf648b5 100644
+index d3cf2ff3d..e36fddf64 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -350,11 +350,12 @@ void os_init_smp(void);
@@ -2826,7 +2826,7 @@ index d3cf2ff3dc91..e36fddf648b5 100644
  
  #endif
 diff --git a/arch/um/os-Linux/signal.c b/arch/um/os-Linux/signal.c
-index 6c993bc8c78e..2c30dc6f44b4 100644
+index 6c993bc8c..2c30dc6f4 100644
 --- a/arch/um/os-Linux/signal.c
 +++ b/arch/um/os-Linux/signal.c
 @@ -67,6 +67,9 @@ static void sig_handler_common(int sig, struct siginfo *si, mcontext_t *mc)
@@ -2877,7 +2877,7 @@ index 6c993bc8c78e..2c30dc6f44b4 100644
  			struct uml_pt_regs regs = {};
  
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 26197dd3fc9b..851b0ebfe45c 100644
+index 26197dd3f..851b0ebfe 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -1559,7 +1559,7 @@ void userspace(struct uml_pt_regs *regs)
@@ -2890,7 +2890,7 @@ index 26197dd3fc9b..851b0ebfe45c 100644
  				handle_syscall(regs);
  				if (using_seccomp)
 diff --git a/arch/um/os-Linux/smp.c b/arch/um/os-Linux/smp.c
-index 18d3858a7cd2..c03a3d9ae496 100644
+index 18d3858a7..c03a3d9ae 100644
 --- a/arch/um/os-Linux/smp.c
 +++ b/arch/um/os-Linux/smp.c
 @@ -75,7 +75,8 @@ void os_start_secondary(void *arg, jmp_buf *switch_buf)
@@ -2969,7 +2969,7 @@ index 18d3858a7cd2..c03a3d9ae496 100644
  	errno = save_errno;
  }
 diff --git a/arch/um/os-Linux/time.c b/arch/um/os-Linux/time.c
-index 13ebc86918d4..9fcabde8c2c8 100644
+index 13ebc8691..9fcabde8c 100644
 --- a/arch/um/os-Linux/time.c
 +++ b/arch/um/os-Linux/time.c
 @@ -137,19 +137,19 @@ void os_idle_sleep(void)
@@ -2999,13 +2999,13 @@ index 13ebc86918d4..9fcabde8c2c8 100644
  
  	/* Restore the signal mask. */
 -- 
-2.43.0
+2.53.0
 
 
-From b5c842c3ef50edcc8882acf11d281a91ec85bca8 Mon Sep 17 00:00:00 2001
+From 14c95bd6468020872d52f74757564b045a4b0448 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:41:39 +0000
-Subject: [PATCH 11/40] um: stub_pin falls back to /proc/cpuinfo CPU part when
+Subject: [PATCH 11/43] um: stub_pin falls back to /proc/cpuinfo CPU part when
  sysfs CPU capacity is unreadable
 
 ---
@@ -3013,7 +3013,7 @@ Subject: [PATCH 11/40] um: stub_pin falls back to /proc/cpuinfo CPU part when
  1 file changed, 46 insertions(+), 1 deletion(-)
 
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 851b0ebfe45c..ae927dfac43a 100644
+index 851b0ebfe..ae927dfac 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -413,6 +413,49 @@ __uml_setup("stub_pin=", uml_stub_pin_setup,
@@ -3085,13 +3085,13 @@ index 851b0ebfe45c..ae927dfac43a 100644
  
  /* Strongest CPU in mask; ties (or no capacity info) go to the highest number. */
 -- 
-2.43.0
+2.53.0
 
 
-From 8d43843d827c864c5c3b4001893c985c6c3a78f8 Mon Sep 17 00:00:00 2001
+From 5014909afdbed269c4d6d3ea673a91a544bfac01 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:42:16 +0000
-Subject: [PATCH 12/40] um: stub_pin: don't squeeze more vCPUs than fast host
+Subject: [PATCH 12/43] um: stub_pin: don't squeeze more vCPUs than fast host
  CPUs onto them
 
 ---
@@ -3099,7 +3099,7 @@ Subject: [PATCH 12/40] um: stub_pin: don't squeeze more vCPUs than fast host
  1 file changed, 9 insertions(+), 1 deletion(-)
 
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index ae927dfac43a..a992391cf98b 100644
+index ae927dfac..a992391cf 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -532,7 +532,15 @@ void os_pin_fast_cpus(void)
@@ -3120,13 +3120,13 @@ index ae927dfac43a..a992391cf98b 100644
  }
  
 -- 
-2.43.0
+2.53.0
 
 
-From 847586991054563aa3dfa9812b5168213db56ec1 Mon Sep 17 00:00:00 2001
+From 4f386e58824b51897ddb68712b0bf45de259031f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 05:51:45 +0000
-Subject: [PATCH 13/40] um: handoff spin yields every ~3us so a peer on the
+Subject: [PATCH 13/43] um: handoff spin yields every ~3us so a peer on the
  same host CPU can run (sched_yield allowed for stubs)
 
 ---
@@ -3135,7 +3135,7 @@ Subject: [PATCH 13/40] um: handoff spin yields every ~3us so a peer on the
  2 files changed, 28 insertions(+), 13 deletions(-)
 
 diff --git a/arch/um/include/shared/skas/stub-futex.h b/arch/um/include/shared/skas/stub-futex.h
-index cc196aaafb8a..137084ee296f 100644
+index cc196aaaf..137084ee2 100644
 --- a/arch/um/include/shared/skas/stub-futex.h
 +++ b/arch/um/include/shared/skas/stub-futex.h
 @@ -92,18 +92,30 @@ stub_futex_spin(volatile unsigned int *futex, unsigned int while_owner,
@@ -3174,7 +3174,7 @@ index cc196aaafb8a..137084ee296f 100644
  	return val;
  }
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index a3feb673bf94..4a6a2fbf9d5b 100644
+index a3feb673b..4a6a2fbf9 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -269,17 +269,17 @@ noinline static void real_init(void)
@@ -3231,13 +3231,13 @@ index a3feb673bf94..4a6a2fbf9d5b 100644
  		};
  		struct sock_fprog prog = {
 -- 
-2.43.0
+2.53.0
 
 
-From f400252e028f1b0494259cad3b1c624f6ee6dba4 Mon Sep 17 00:00:00 2001
+From dbc381085c3508845fe0009318252b4fdbec896c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 06:08:37 +0000
-Subject: [PATCH 14/40] um: keep one PROT_NONE anchor per 2MB of each stub so
+Subject: [PATCH 14/43] um: keep one PROT_NONE anchor per 2MB of each stub so
  the host keeps page tables between unmap and map (tlb_anchor=)
 
 ---
@@ -3251,7 +3251,7 @@ Subject: [PATCH 14/40] um: keep one PROT_NONE anchor per 2MB of each stub so
  7 files changed, 123 insertions(+), 1 deletion(-)
 
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index 3781f75006c3..ff772843a6b4 100644
+index 3781f7500..ff772843a 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -35,6 +35,14 @@ typedef struct mm_context {
@@ -3270,7 +3270,7 @@ index 3781f75006c3..ff772843a6b4 100644
  	/* Syscall-site fast path state, arch/arm64/um/fastpath.c */
  	struct um_fastpath *fastpath;
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index e36fddf648b5..45509b25e243 100644
+index e36fddf64..45509b25e 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -287,6 +287,7 @@ int map(struct mm_id *mm_idp, unsigned long virt,
@@ -3282,7 +3282,7 @@ index e36fddf648b5..45509b25e243 100644
  /* skas/process.c */
  extern int is_skas_winch(int pid, int fd, void *data);
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 8bfb5c8226ca..4442a9c6d257 100644
+index 8bfb5c822..4442a9c6d 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -108,6 +108,8 @@ enum stub_syscall_type {
@@ -3295,7 +3295,7 @@ index 8bfb5c8226ca..4442a9c6d257 100644
  
  struct stub_syscall {
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 49353ae6a927..32982aaf073e 100644
+index 49353ae6a..32982aaf0 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -56,6 +56,7 @@ int init_new_context(struct task_struct *task, struct mm_struct *mm)
@@ -3307,7 +3307,7 @@ index 49353ae6a927..32982aaf073e 100644
  	/* fork copies the parent's context; the site table is not inherited */
  	mm->context.fastpath = NULL;
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index b329557ac8f9..019f9683a4f3 100644
+index b329557ac..019f9683a 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -62,6 +62,19 @@ static __always_inline int syscall_handler(int fd_map[STUB_MAX_FDS])
@@ -3331,7 +3331,7 @@ index b329557ac8f9..019f9683a4f3 100644
  			res = stub_syscall2(__NR_munmap,
  					    sc->mem.addr, sc->mem.length);
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index 1f175716b474..c58d950e6de0 100644
+index 1f175716b..c58d950e6 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -14,17 +14,73 @@
@@ -3496,7 +3496,7 @@ index 1f175716b474..c58d950e6de0 100644
  			}
  		} else
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index c6e856d71f76..bc8942ac199d 100644
+index c6e856d71..bc8942ac1 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -306,6 +306,18 @@ int map(struct mm_id *mm_idp, unsigned long virt, unsigned long len, int prot,
@@ -3519,13 +3519,13 @@ index c6e856d71f76..bc8942ac199d 100644
  {
  	struct stub_syscall *sc;
 -- 
-2.43.0
+2.53.0
 
 
-From 16fdaab6a64632e525ea6c7bc52a8526239f6876 Mon Sep 17 00:00:00 2001
+From 7f80cd9c78e8da95a03433e9a357b0c067ea70e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 06:17:10 +0000
-Subject: [PATCH 15/40] um: also anchor a 2MB chunk when an upper-level table
+Subject: [PATCH 15/43] um: also anchor a 2MB chunk when an upper-level table
  was unmapped
 
 Lone mappings (e.g. mmap/munmap loops) free the guest pmd/pud on munmap, so
@@ -3538,7 +3538,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 44 insertions(+), 16 deletions(-)
 
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index c58d950e6de0..5fd93232042a 100644
+index c58d950e6..5fd932320 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -81,6 +81,46 @@ static void um_tlb_anchor(struct vm_ops *ops, pmd_t *pmd, unsigned long addr)
@@ -3637,13 +3637,13 @@ index c58d950e6de0..5fd93232042a 100644
  			}
  		} else
 -- 
-2.43.0
+2.53.0
 
 
-From a737e30ae2e2d8318f390adedac1eb02cad89879 Mon Sep 17 00:00:00 2001
+From fe454a6176d9c2a6f71ee2c2476651d98496b433 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 06:48:30 +0000
-Subject: [PATCH 16/40] um: map guest RAM into stubs with MAP_POPULATE
+Subject: [PATCH 16/43] um: map guest RAM into stubs with MAP_POPULATE
  (stub_populate=)
 
 A 16K guest page on a 4K host took up to four host faults on first touch.
@@ -3659,7 +3659,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  5 files changed, 22 insertions(+), 1 deletion(-)
 
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index 45509b25e243..2759f08a7f7c 100644
+index 45509b25e..2759f08a7 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -288,6 +288,7 @@ int map(struct mm_id *mm_idp, unsigned long virt,
@@ -3671,7 +3671,7 @@ index 45509b25e243..2759f08a7f7c 100644
  /* skas/process.c */
  extern int is_skas_winch(int pid, int fd, void *data);
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 4442a9c6d257..7ab3e464fc53 100644
+index 4442a9c6d..7ab3e464f 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -119,6 +119,7 @@ struct stub_syscall {
@@ -3683,7 +3683,7 @@ index 4442a9c6d257..7ab3e464fc53 100644
  
  	enum stub_syscall_type syscall;
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index 019f9683a4f3..9258da0581ac 100644
+index 019f9683a..9258da058 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -54,7 +54,8 @@ static __always_inline int syscall_handler(int fd_map[STUB_MAX_FDS])
@@ -3697,7 +3697,7 @@ index 019f9683a4f3..9258da0581ac 100644
  			if (res != sc->mem.addr) {
  				d->err = res;
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index 5fd93232042a..586135430aba 100644
+index 5fd932320..586135430 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -255,6 +255,17 @@ static inline int update_p4d_range(pgd_t *pgd, unsigned long addr,
@@ -3719,7 +3719,7 @@ index 5fd93232042a..586135430aba 100644
  
  static int __init um_anchor_setup(char *line, int *add)
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index bc8942ac199d..ee1c2763bef6 100644
+index bc8942ac1..ee1c2763b 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -270,6 +270,8 @@ static int stub_physmem_fd(struct mm_id *mm_idp)
@@ -3744,13 +3744,13 @@ index bc8942ac199d..ee1c2763bef6 100644
  	sc->mem.offset = MMAP_OFFSET(offset);
  
 -- 
-2.43.0
+2.53.0
 
 
-From d4f10447f325785c613de8e7c34890ff00765c2e Mon Sep 17 00:00:00 2001
+From 6ee59eda1d6c6a5eeecda9c2a4555b7a0b743cac Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 08:52:24 +0000
-Subject: [PATCH 17/40] um/arm64: keep the fast-path frame out of the host
+Subject: [PATCH 17/43] um/arm64: keep the fast-path frame out of the host
  signal stack
 
 A SIGALRM taken while fast_busy is set but sp is still on the guest stack
@@ -3770,7 +3770,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  5 files changed, 23 insertions(+), 3 deletions(-)
 
 diff --git a/arch/arm64/um/shared/sysdep/stub-data.h b/arch/arm64/um/shared/sysdep/stub-data.h
-index 9acf8015ee68..3006140a7e9a 100644
+index 9acf8015e..3006140a7 100644
 --- a/arch/arm64/um/shared/sysdep/stub-data.h
 +++ b/arch/arm64/um/shared/sysdep/stub-data.h
 @@ -11,6 +11,15 @@
@@ -3790,7 +3790,7 @@ index 9acf8015ee68..3006140a7e9a 100644
  	int sync;
  	unsigned long tls;
 diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
-index 06b266bbaa83..bc5c30982641 100644
+index 06b266bba..bc5c30982 100644
 --- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
 +++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 @@ -62,6 +62,9 @@ _Static_assert(offsetof(struct stub_fast_frame, uc) == 128, "rt_sigframe layout"
@@ -3813,7 +3813,7 @@ index 06b266bbaa83..bc5c30982641 100644
  	STUB_W(d->fast_busy, 0);
  	return 1;
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 7ab3e464fc53..e2abc619d2c3 100644
+index 7ab3e464f..e2abc619d 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -12,6 +12,13 @@
@@ -3831,7 +3831,7 @@ index 7ab3e464fc53..e2abc619d2c3 100644
  
  /* See the note in skas/mm_id.h: a sysroot's linux/compiler_types.h can shadow
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 4a6a2fbf9d5b..72ffafa29525 100644
+index 4a6a2fbf9..72ffafa29 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -87,7 +87,7 @@ noinline static void real_init(void)
@@ -3844,7 +3844,7 @@ index 4a6a2fbf9d5b..72ffafa29525 100644
  	struct {
  		void *sa_handler_;
 diff --git a/arch/um/os-Linux/start_up.c b/arch/um/os-Linux/start_up.c
-index 0683b9e5fe04..2dda297e94d2 100644
+index 0683b9e5f..2dda297e9 100644
 --- a/arch/um/os-Linux/start_up.c
 +++ b/arch/um/os-Linux/start_up.c
 @@ -902,7 +902,8 @@ static void __init check_stub_sigstack(void)
@@ -3858,13 +3858,13 @@ index 0683b9e5fe04..2dda297e94d2 100644
  	if (!elf_aux_min_sigstack) {
  		os_info("Stub signal stack: %lu bytes (host publishes no AT_MINSIGSTKSZ)\n",
 -- 
-2.43.0
+2.53.0
 
 
-From 4950bb4dbd52f3d3a69b944d81a544306d338b2a Mon Sep 17 00:00:00 2001
+From ecbd6e7444f723efeec599eab1af989828c75eb2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 21 Nov 2026 10:43:06 +0000
-Subject: [PATCH 18/40] um: don't wait for a zygote spare to boot in
+Subject: [PATCH 18/43] um: don't wait for a zygote spare to boot in
  start_userspace (stub_boot_async=)
 
 Overlaps the spare's wakeup with the rest of fork. SIGALRM is held back
@@ -3882,7 +3882,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  5 files changed, 75 insertions(+), 9 deletions(-)
 
 diff --git a/arch/um/include/shared/skas/mm_id.h b/arch/um/include/shared/skas/mm_id.h
-index 49d3b8b54ab0..537e29417a97 100644
+index 49d3b8b54..537e29417 100644
 --- a/arch/um/include/shared/skas/mm_id.h
 +++ b/arch/um/include/shared/skas/mm_id.h
 @@ -19,6 +19,9 @@ struct mm_id {
@@ -3896,7 +3896,7 @@ index 49d3b8b54ab0..537e29417a97 100644
  
  /*
 diff --git a/arch/um/kernel/smp.c b/arch/um/kernel/smp.c
-index 63f91b424804..84f314822b69 100644
+index 63f91b424..84f314822 100644
 --- a/arch/um/kernel/smp.c
 +++ b/arch/um/kernel/smp.c
 @@ -65,7 +65,8 @@ static void ipi_handler(int vector, struct uml_pt_regs *regs)
@@ -3910,7 +3910,7 @@ index 63f91b424804..84f314822b69 100644
  
  	switch (vector) {
 diff --git a/arch/um/kernel/time.c b/arch/um/kernel/time.c
-index b344a36b44eb..47d95c5125b8 100644
+index b344a36b4..47d95c512 100644
 --- a/arch/um/kernel/time.c
 +++ b/arch/um/kernel/time.c
 @@ -872,7 +872,8 @@ static irqreturn_t um_timer(int irq, void *dev)
@@ -3924,7 +3924,7 @@ index b344a36b44eb..47d95c5125b8 100644
  
  	evt->event_handler(evt);
 diff --git a/arch/um/os-Linux/internal.h b/arch/um/os-Linux/internal.h
-index bac9fcc8c14c..3eed521c4dd1 100644
+index bac9fcc8c..3eed521c4 100644
 --- a/arch/um/os-Linux/internal.h
 +++ b/arch/um/os-Linux/internal.h
 @@ -27,6 +27,7 @@ int timer_alarm_pending(void);
@@ -3936,7 +3936,7 @@ index bac9fcc8c14c..3eed521c4dd1 100644
  /*
   * smp.c
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index a992391cf98b..85cb1cc945a1 100644
+index a992391cf..85cb1cc94 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -51,6 +51,9 @@
@@ -4092,13 +4092,13 @@ index a992391cf98b..85cb1cc945a1 100644
  			if (err) {
  				printk(UM_KERN_ERR "%s - failed to set regs: %d",
 -- 
-2.43.0
+2.53.0
 
 
-From e2db75bcf6aacd84c5eb20f83008376749e9d265 Mon Sep 17 00:00:00 2001
+From b95b9fc45b3e7914a7295022084378f8fac9824c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 22 Nov 2026 05:06:00 +0000
-Subject: [PATCH 19/40] um: say why stub_pin did or did not pin
+Subject: [PATCH 19/43] um: say why stub_pin did or did not pin
  (os_pin_fast_cpus)
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
@@ -4108,7 +4108,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 23 insertions(+), 6 deletions(-)
 
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 85cb1cc945a1..12fc49b26920 100644
+index 85cb1cc94..12fc49b26 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -562,21 +562,38 @@ static unsigned long fast_cpus(unsigned long m)
@@ -4157,13 +4157,13 @@ index 85cb1cc945a1..12fc49b26920 100644
  
  static unsigned long stub_pin_mask(void)
 -- 
-2.43.0
+2.53.0
 
 
-From 0900c3a91e5c77e9c65a07e58756474e3be6e10d Mon Sep 17 00:00:00 2001
+From 4789142977580cc97d3677c49deae71fa8242c5e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 22 Nov 2026 05:06:02 +0000
-Subject: [PATCH 20/40] um: host character device passthrough (hostdev=)
+Subject: [PATCH 20/43] um: host character device passthrough (hostdev=)
 
 hostdev=<host path>,<guest name>,<major>:<minor>[,drm] makes a guest
 character device whose ioctls run on the host fd inside the caller's stub
@@ -4195,7 +4195,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  create mode 100644 arch/um/drivers/hostdev_kern.c
 
 diff --git a/arch/um/drivers/Makefile b/arch/um/drivers/Makefile
-index 36dc57840084..536638660b3f 100644
+index 36dc57840..536638660 100644
 --- a/arch/um/drivers/Makefile
 +++ b/arch/um/drivers/Makefile
 @@ -23,7 +23,7 @@ vfio_uml-objs := vfio_kern.o vfio_user.o
@@ -4209,7 +4209,7 @@ index 36dc57840084..536638660b3f 100644
  
 diff --git a/arch/um/drivers/hostdev_kern.c b/arch/um/drivers/hostdev_kern.c
 new file mode 100644
-index 000000000000..1a8efed5b9c6
+index 000000000..1a8efed5b
 --- /dev/null
 +++ b/arch/um/drivers/hostdev_kern.c
 @@ -0,0 +1,707 @@
@@ -4921,7 +4921,7 @@ index 000000000000..1a8efed5b9c6
 +}
 +device_initcall(hostdev_init);
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index ff772843a6b4..7c27dae9ad50 100644
+index ff772843a..7c27dae9a 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -43,6 +43,12 @@ typedef struct mm_context {
@@ -4979,7 +4979,7 @@ index ff772843a6b4..7c27dae9ad50 100644
  
  #endif
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index 2759f08a7f7c..cdb6e31a26ff 100644
+index 2759f08a7..cdb6e31a2 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -279,6 +279,13 @@ extern long long os_nsecs(void);
@@ -4997,7 +4997,7 @@ index 2759f08a7f7c..cdb6e31a26ff 100644
  void syscall_stub_dump_error(struct mm_id *mm_idp);
  int syscall_stub_free_slots(struct mm_id *mm_idp);
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index e2abc619d2c3..da8ea6bde09b 100644
+index e2abc619d..da8ea6bde 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -117,6 +117,11 @@ enum stub_syscall_type {
@@ -5013,7 +5013,7 @@ index e2abc619d2c3..da8ea6bde09b 100644
  
  struct stub_syscall {
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 32982aaf073e..73312c42d378 100644
+index 32982aaf0..73312c42d 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -57,6 +57,7 @@ int init_new_context(struct task_struct *task, struct mm_struct *mm)
@@ -5033,7 +5033,7 @@ index 32982aaf073e..73312c42d378 100644
  	/*
  	 * If init_new_context wasn't called, this will be
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index 9258da0581ac..d5e882216541 100644
+index 9258da058..d5e882216 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -76,6 +76,13 @@ static __always_inline int syscall_handler(int fd_map[STUB_MAX_FDS])
@@ -5051,7 +5051,7 @@ index 9258da0581ac..d5e882216541 100644
  			res = stub_syscall2(__NR_munmap,
  					    sc->mem.addr, sc->mem.length);
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 72ffafa29525..15887ffa8f23 100644
+index 72ffafa29..15887ffa8 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -270,6 +270,9 @@ noinline static void real_init(void)
@@ -5065,7 +5065,7 @@ index 72ffafa29525..15887ffa8f23 100644
  				 9, 0),
  			BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K,__NR_recvmsg,
 diff --git a/arch/um/kernel/skas/uaccess.c b/arch/um/kernel/skas/uaccess.c
-index caef1deef795..807568cc01ff 100644
+index caef1deef..807568cc0 100644
 --- a/arch/um/kernel/skas/uaccess.c
 +++ b/arch/um/kernel/skas/uaccess.c
 @@ -55,12 +55,40 @@ static pte_t *maybe_map(unsigned long virt, int is_write)
@@ -5127,7 +5127,7 @@ index caef1deef795..807568cc01ff 100644
  	if (pte == NULL)
  		return -1;
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index 586135430aba..c30b24439dca 100644
+index 586135430..c30b24439 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -6,6 +6,7 @@
@@ -5330,7 +5330,7 @@ index 586135430aba..c30b24439dca 100644
  }
  
 diff --git a/arch/um/kernel/trap.c b/arch/um/kernel/trap.c
-index bb764525e638..e9f3063c6355 100644
+index bb764525e..e9f3063c6 100644
 --- a/arch/um/kernel/trap.c
 +++ b/arch/um/kernel/trap.c
 @@ -435,6 +435,16 @@ int handle_page_fault(unsigned long address, unsigned long ip,
@@ -5351,7 +5351,7 @@ index bb764525e638..e9f3063c6355 100644
  		vm_fault_t fault;
  
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index ee1c2763bef6..4d3040727522 100644
+index ee1c2763b..4d3040727 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -343,3 +343,77 @@ int unmap(struct mm_id *mm_idp, unsigned long addr, unsigned long len)
@@ -5433,13 +5433,13 @@ index ee1c2763bef6..4d3040727522 100644
 +	return p == MAP_FAILED ? NULL : p;
 +}
 -- 
-2.43.0
+2.53.0
 
 
-From c56f53b925b8ac2d81a731be8608024667297f25 Mon Sep 17 00:00:00 2001
+From 1002305cdde9e0d0f59ad92c2e696fafdb42b29f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 22 Nov 2026 05:37:35 +0000
-Subject: [PATCH 21/40] um: hostdev: host fds as guest files, host unix socket
+Subject: [PATCH 21/43] um: hostdev: host fds as guest files, host unix socket
  and shm devices
 
 PRIME, syncobj and dma-buf sync-file ioctls now run in the kernel process
@@ -5463,7 +5463,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  create mode 100644 arch/um/drivers/hostdev_user.c
 
 diff --git a/arch/um/drivers/Makefile b/arch/um/drivers/Makefile
-index 536638660b3f..7c57f09f8126 100644
+index 536638660..7c57f09f8 100644
 --- a/arch/um/drivers/Makefile
 +++ b/arch/um/drivers/Makefile
 @@ -23,7 +23,7 @@ vfio_uml-objs := vfio_kern.o vfio_user.o
@@ -5486,7 +5486,7 @@ index 536638660b3f..7c57f09f8126 100644
  CFLAGS_xterm.o += '-DCONFIG_XTERM_CHAN_DEFAULT_EMULATOR="$(CONFIG_XTERM_CHAN_DEFAULT_EMULATOR)"'
 diff --git a/arch/um/drivers/hostdev.h b/arch/um/drivers/hostdev.h
 new file mode 100644
-index 000000000000..76da0a12b8e6
+index 000000000..76da0a12b
 --- /dev/null
 +++ b/arch/um/drivers/hostdev.h
 @@ -0,0 +1,19 @@
@@ -5510,7 +5510,7 @@ index 000000000000..76da0a12b8e6
 +
 +#endif
 diff --git a/arch/um/drivers/hostdev_kern.c b/arch/um/drivers/hostdev_kern.c
-index 1a8efed5b9c6..3fb9cf0c8828 100644
+index 1a8efed5b..3fb9cf0c8 100644
 --- a/arch/um/drivers/hostdev_kern.c
 +++ b/arch/um/drivers/hostdev_kern.c
 @@ -10,17 +10,36 @@
@@ -6143,7 +6143,7 @@ index 1a8efed5b9c6..3fb9cf0c8828 100644
  			continue;
 diff --git a/arch/um/drivers/hostdev_user.c b/arch/um/drivers/hostdev_user.c
 new file mode 100644
-index 000000000000..0c4a1fe83bfa
+index 000000000..0c4a1fe83
 --- /dev/null
 +++ b/arch/um/drivers/hostdev_user.c
 @@ -0,0 +1,125 @@
@@ -6273,13 +6273,13 @@ index 000000000000..0c4a1fe83bfa
 +	return ret < 0 ? -errno : ret;
 +}
 -- 
-2.43.0
+2.53.0
 
 
-From 01e1677c6165190878f9ff9e0fb802d5ed59698d Mon Sep 17 00:00:00 2001
+From 6f5b809e1f351148f4b90c66f2e93c5638c749fb Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 01:18:37 +0000
-Subject: [PATCH 22/40] um/arm64: fastpath: page-align the slot search window
+Subject: [PATCH 22/43] um/arm64: fastpath: page-align the slot search window
 
 vm_unmapped_area() returns low_limit unchanged when the gap starts there, and
 low_limit was site - FP_RANGE, so for any site above 120 MiB the slot page
@@ -6295,7 +6295,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 7 insertions(+), 5 deletions(-)
 
 diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
-index 78e8e3dc3aae..cb0449bf62a9 100644
+index 78e8e3dc3..cb0449bf6 100644
 --- a/arch/arm64/um/fastpath.c
 +++ b/arch/arm64/um/fastpath.c
 @@ -75,7 +75,7 @@ static unsigned long fastpath_patched;
@@ -6332,13 +6332,13 @@ index 78e8e3dc3aae..cb0449bf62a9 100644
  }
  
 -- 
-2.43.0
+2.53.0
 
 
-From 776d8bf6682e2f999df15bd291b32f7d941367c3 Mon Sep 17 00:00:00 2001
+From 6dc65df60584240050a08dfc3c602861bc64916b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 01:50:27 +0000
-Subject: [PATCH 23/40] um: cheaper fork: inherited accessed bit, mprotect
+Subject: [PATCH 23/43] um: cheaper fork: inherited accessed bit, mprotect
  sync, write-fault-around
 
 A Python fork()+waitpid() took about 105 guest page faults, each a host
@@ -6377,7 +6377,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  10 files changed, 193 insertions(+), 6 deletions(-)
 
 diff --git a/arch/um/include/asm/pgtable.h b/arch/um/include/asm/pgtable.h
-index 88ea8434364d..e4c9e1662212 100644
+index 88ea84343..e4c9e1662 100644
 --- a/arch/um/include/asm/pgtable.h
 +++ b/arch/um/include/asm/pgtable.h
 @@ -13,6 +13,12 @@
@@ -6452,7 +6452,7 @@ index 88ea8434364d..e4c9e1662212 100644
  
  #define __virt_to_page(virt) phys_to_page(__pa(virt))
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index cdb6e31a26ff..b561e4251e6f 100644
+index cdb6e31a2..b561e4251 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -295,6 +295,8 @@ int map(struct mm_id *mm_idp, unsigned long virt,
@@ -6465,7 +6465,7 @@ index cdb6e31a26ff..b561e4251e6f 100644
  
  /* skas/process.c */
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index da8ea6bde09b..b85fec69e9cf 100644
+index da8ea6bde..b85fec69e 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -122,6 +122,8 @@ enum stub_syscall_type {
@@ -6478,7 +6478,7 @@ index da8ea6bde09b..b85fec69e9cf 100644
  
  struct stub_syscall {
 diff --git a/arch/um/kernel/skas/Makefile b/arch/um/kernel/skas/Makefile
-index df602bfeeb64..dd7063609d75 100644
+index df602bfee..dd7063609 100644
 --- a/arch/um/kernel/skas/Makefile
 +++ b/arch/um/kernel/skas/Makefile
 @@ -50,6 +50,9 @@ targets += stub_exe.dbg stub_exe $(stub_exe_objs-y)
@@ -6492,7 +6492,7 @@ index df602bfeeb64..dd7063609d75 100644
  
  # Clang will call memset() from __builtin_alloca() when stack variable
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index d5e882216541..e598593337ec 100644
+index d5e882216..e59859333 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -83,6 +83,16 @@ static __always_inline int syscall_handler(int fd_map[STUB_MAX_FDS])
@@ -6513,7 +6513,7 @@ index d5e882216541..e598593337ec 100644
  			res = stub_syscall2(__NR_munmap,
  					    sc->mem.addr, sc->mem.length);
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 15887ffa8f23..c0ff562fd9b5 100644
+index 15887ffa8..c0ff562fd 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -269,7 +269,10 @@ noinline static void real_init(void)
@@ -6529,7 +6529,7 @@ index 15887ffa8f23..c0ff562fd9b5 100644
  			BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_ioctl,
  				 10, 0),
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index c30b24439dca..ddbd615bf865 100644
+index c30b24439..ddbd615bf 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -28,6 +28,8 @@ struct vm_ops {
@@ -6581,7 +6581,7 @@ index c30b24439dca..ddbd615bf865 100644
  
  	addr = mm->context.sync_tlb_range_from;
 diff --git a/arch/um/kernel/trap.c b/arch/um/kernel/trap.c
-index e9f3063c6355..556551c92022 100644
+index e9f3063c6..556551c92 100644
 --- a/arch/um/kernel/trap.c
 +++ b/arch/um/kernel/trap.c
 @@ -394,6 +394,98 @@ static bool um_prefault_around(struct mm_struct *mm, struct vm_area_struct *vma,
@@ -6711,7 +6711,7 @@ index e9f3063c6355..556551c92022 100644
  	/*
  	 * The below warning was added in place of
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index 4d3040727522..9494bd30730a 100644
+index 4d3040727..9494bd307 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -325,6 +325,27 @@ int anchor(struct mm_id *mm_idp, unsigned long addr, unsigned long len)
@@ -6743,7 +6743,7 @@ index 4d3040727522..9494bd30730a 100644
  {
  	struct stub_syscall *sc;
 diff --git a/mm/memory.c b/mm/memory.c
-index 8b0c2c735d3d..4034490e3cbd 100644
+index 77e0a9bf6..912e9129e 100644
 --- a/mm/memory.c
 +++ b/mm/memory.c
 @@ -1158,6 +1158,11 @@ copy_present_page(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma
@@ -6768,13 +6768,13 @@ index 8b0c2c735d3d..4034490e3cbd 100644
  	set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);
  }
 -- 
-2.43.0
+2.53.0
 
 
-From 9e6f2bebd7106b8fdcdab39f8f386b072af163b7 Mon Sep 17 00:00:00 2001
+From e5ee8271c6cc2b2ad4045030157e3c1fcbb7dcaf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 03:25:05 +0000
-Subject: [PATCH 24/40] um: clone the parent's stub on fork
+Subject: [PATCH 24/43] um: clone the parent's stub on fork
 
 A forked mm used to start with a fresh stub and fault every inherited page
 back in. Let the parent's stub clone itself instead (STUB_SYSCALL_CLONE): the
@@ -6810,7 +6810,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  18 files changed, 485 insertions(+), 42 deletions(-)
 
 diff --git a/arch/arm64/um/shared/sysdep/stub.h b/arch/arm64/um/shared/sysdep/stub.h
-index 7b094c00bbff..e8f97e38fe75 100644
+index 7b094c00b..e8f97e38f 100644
 --- a/arch/arm64/um/shared/sysdep/stub.h
 +++ b/arch/arm64/um/shared/sysdep/stub.h
 @@ -152,6 +152,59 @@ static __always_inline long stub_syscall6(long syscall, long arg1, long arg2,
@@ -6881,7 +6881,7 @@ index 7b094c00bbff..e8f97e38fe75 100644
  
  #endif /* __SYSDEP_STUB_H */
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index 7c27dae9ad50..6791983bdbe1 100644
+index 7c27dae9a..6791983bd 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -49,6 +49,15 @@ typedef struct mm_context {
@@ -6901,7 +6901,7 @@ index 7c27dae9ad50..6791983bdbe1 100644
  	/* Syscall-site fast path state, arch/arm64/um/fastpath.c */
  	struct um_fastpath *fastpath;
 diff --git a/arch/um/include/asm/mmu_context.h b/arch/um/include/asm/mmu_context.h
-index c727e56ba116..a27e42ce1c10 100644
+index c727e56ba..a27e42ce1 100644
 --- a/arch/um/include/asm/mmu_context.h
 +++ b/arch/um/include/asm/mmu_context.h
 @@ -10,9 +10,21 @@
@@ -6928,7 +6928,7 @@ index c727e56ba116..a27e42ce1c10 100644
  			     struct task_struct *tsk)
  {
 diff --git a/arch/um/include/asm/pgtable.h b/arch/um/include/asm/pgtable.h
-index e4c9e1662212..585580905b45 100644
+index e4c9e1662..585580905 100644
 --- a/arch/um/include/asm/pgtable.h
 +++ b/arch/um/include/asm/pgtable.h
 @@ -278,6 +278,39 @@ static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
@@ -6972,7 +6972,7 @@ index e4c9e1662212..585580905b45 100644
  static inline int pte_same(pte_t pte_a, pte_t pte_b)
  {
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index b561e4251e6f..7f7bd8e0f3a5 100644
+index b561e4251..7f7bd8e0f 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -297,6 +297,10 @@ int unmap(struct mm_id *mm_idp, unsigned long addr, unsigned long len);
@@ -6987,7 +6987,7 @@ index b561e4251e6f..7f7bd8e0f3a5 100644
  
  /* skas/process.c */
 diff --git a/arch/um/include/shared/skas/mm_id.h b/arch/um/include/shared/skas/mm_id.h
-index 537e29417a97..9bc34f5cf9bc 100644
+index 537e29417..9bc34f5cf 100644
 --- a/arch/um/include/shared/skas/mm_id.h
 +++ b/arch/um/include/shared/skas/mm_id.h
 @@ -22,6 +22,8 @@ struct mm_id {
@@ -7000,7 +7000,7 @@ index 537e29417a97..9bc34f5cf9bc 100644
  
  /*
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index b85fec69e9cf..85f19d167231 100644
+index b85fec69e..85f19d167 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -124,6 +124,12 @@ enum stub_syscall_type {
@@ -7017,7 +7017,7 @@ index b85fec69e9cf..85f19d167231 100644
  
  struct stub_syscall {
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 73312c42d378..30fa69dbe6f1 100644
+index 73312c42d..30fa69dbe 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -7,6 +7,8 @@
@@ -7185,7 +7185,7 @@ index 73312c42d378..30fa69dbe6f1 100644
  				/* Marks the MM as dead */
  				mm_context->id.pid = -1;
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index e598593337ec..ebe514407546 100644
+index e59859333..ebe514407 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -7,6 +7,8 @@
@@ -7248,7 +7248,7 @@ index e598593337ec..ebe514407546 100644
  stub_signal_restorer(void)
  {
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index c0ff562fd9b5..5feac1f5e4a9 100644
+index c0ff562fd..5feac1f5e 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -269,7 +269,16 @@ noinline static void real_init(void)
@@ -7270,7 +7270,7 @@ index c0ff562fd9b5..5feac1f5e4a9 100644
  			BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_mprotect,
  				 11, 0),
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index ddbd615bf865..ed25ed12b02d 100644
+index ddbd615bf..ed25ed12b 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -20,6 +20,8 @@
@@ -7311,7 +7311,7 @@ index ddbd615bf865..ed25ed12b02d 100644
  		ops.mmap = kern_map;
  		ops.unmap = kern_unmap;
 diff --git a/arch/um/kernel/trap.c b/arch/um/kernel/trap.c
-index 556551c92022..9ca28edad1b0 100644
+index 556551c92..9ca28edad 100644
 --- a/arch/um/kernel/trap.c
 +++ b/arch/um/kernel/trap.c
 @@ -486,6 +486,38 @@ static bool um_wp_around(struct mm_struct *mm, struct vm_area_struct *vma,
@@ -7364,7 +7364,7 @@ index 556551c92022..9ca28edad1b0 100644
  	 * The fault is resolved but not yet published to the stub -- that
  	 * happens in one batched handoff on the way back to userspace. Piggy-
 diff --git a/arch/um/os-Linux/process.c b/arch/um/os-Linux/process.c
-index 3a2a84ab9325..d70ef5f78fca 100644
+index 3a2a84ab9..d70ef5f78 100644
 --- a/arch/um/os-Linux/process.c
 +++ b/arch/um/os-Linux/process.c
 @@ -67,12 +67,12 @@ void os_kill_ptraced_process(int pid, int reap_child)
@@ -7384,7 +7384,7 @@ index 3a2a84ab9325..d70ef5f78fca 100644
  
  /* Don't use the glibc version, which caches the result in TLS. It misses some
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index 9494bd30730a..c247e03a63be 100644
+index 9494bd307..c247e03a6 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -10,6 +10,8 @@
@@ -7465,7 +7465,7 @@ index 9494bd30730a..c247e03a63be 100644
  int os_mmap_probe(int fd, unsigned long long offset, unsigned long len,
  		  int prot)
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 12fc49b26920..2011c7f2ef81 100644
+index 12fc49b26..2011c7f2e 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -338,6 +338,10 @@ static void __wait_stub_done_seccomp(struct mm_id *mm_idp, int running,
@@ -7552,7 +7552,7 @@ index 12fc49b26920..2011c7f2ef81 100644
  	spawn_t0 = os_nsecs();	/* UMSTAT */
  	mm_id->pid = zygote_spawn(proc_data, tramp_data.sockpair[0]);
 diff --git a/arch/x86/um/shared/sysdep/stub.h b/arch/x86/um/shared/sysdep/stub.h
-index 08e5938c0594..210ac4cc3a1c 100644
+index 08e5938c0..210ac4cc3 100644
 --- a/arch/x86/um/shared/sysdep/stub.h
 +++ b/arch/x86/um/shared/sysdep/stub.h
 @@ -101,5 +101,6 @@ extern void stub_syscall_handler(void);
@@ -7563,7 +7563,7 @@ index 08e5938c0594..210ac4cc3a1c 100644
  
  #endif /* __SYSDEP_X86_STUB_H */
 diff --git a/arch/x86/um/shared/sysdep/stub_64.h b/arch/x86/um/shared/sysdep/stub_64.h
-index 9d2abb89254a..6116fb1d1396 100644
+index 9d2abb892..6116fb1d1 100644
 --- a/arch/x86/um/shared/sysdep/stub_64.h
 +++ b/arch/x86/um/shared/sysdep/stub_64.h
 @@ -111,6 +111,53 @@ static __always_inline long stub_syscall6(long syscall, long arg1, long arg2,
@@ -7621,7 +7621,7 @@ index 9d2abb89254a..6116fb1d1396 100644
  {
  	__asm("int3");
 diff --git a/mm/memory.c b/mm/memory.c
-index 4034490e3cbd..998187d40696 100644
+index 912e9129e..bb1763749 100644
 --- a/mm/memory.c
 +++ b/mm/memory.c
 @@ -1163,6 +1163,17 @@ copy_present_page(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma
@@ -7651,7 +7651,7 @@ index 4034490e3cbd..998187d40696 100644
  }
  
  /*
-@@ -1574,6 +1585,8 @@ vma_needs_copy(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma)
+@@ -1572,6 +1583,8 @@ vma_needs_copy(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma)
  	 */
  	if (dst_vma->vm_flags & VM_COPY_ON_FORK)
  		return true;
@@ -7661,13 +7661,13 @@ index 4034490e3cbd..998187d40696 100644
  	 * The presence of an anon_vma indicates an anonymous VMA has page
  	 * tables which naturally cannot be reconstituted on page fault.
 -- 
-2.43.0
+2.53.0
 
 
-From 8d642c182c8712079f4f25f368bd7165a7200329 Mon Sep 17 00:00:00 2001
+From 904bc80c57603c01556b7aafee8147bf9c689a76 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 03:25:05 +0000
-Subject: [PATCH 25/40] um/arm64: fastpath: no fast return onto a read-only
+Subject: [PATCH 25/43] um/arm64: fastpath: no fast return onto a read-only
  stack page
 
 The fast return stores x16/x17 below the guest sp while fast_busy is set,
@@ -7688,7 +7688,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  6 files changed, 38 insertions(+), 1 deletion(-)
 
 diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
-index cb0449bf62a9..51143d16d549 100644
+index cb0449bf6..51143d16d 100644
 --- a/arch/arm64/um/fastpath.c
 +++ b/arch/arm64/um/fastpath.c
 @@ -237,6 +237,30 @@ static int fp_patch(struct mm_struct *mm, struct um_fastpath *fp,
@@ -7723,7 +7723,7 @@ index cb0449bf62a9..51143d16d549 100644
  void um_fastpath_syscall(unsigned long pc, long nr)
  {
 diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
-index bc5c30982641..e80eff953643 100644
+index bc5c30982..e80eff953 100644
 --- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
 +++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 @@ -131,7 +131,8 @@ stub_fast_syscall(struct stub_fast_frame *f)
@@ -7737,7 +7737,7 @@ index bc5c30982641..e80eff953643 100644
  	}
  	/*
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index 6791983bdbe1..ffbdf6f12167 100644
+index 6791983bd..ffbdf6f12 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -67,6 +67,7 @@ typedef struct mm_context {
@@ -7749,7 +7749,7 @@ index 6791983bdbe1..ffbdf6f12167 100644
  #endif
  
 diff --git a/arch/um/include/shared/kern_util.h b/arch/um/include/shared/kern_util.h
-index 9812efd14ec0..edf826a2c5f1 100644
+index 9812efd14..edf826a2c 100644
 --- a/arch/um/include/shared/kern_util.h
 +++ b/arch/um/include/shared/kern_util.h
 @@ -36,6 +36,7 @@ extern void initial_thread_cb(void (*proc)(void *), void *arg);
@@ -7761,7 +7761,7 @@ index 9812efd14ec0..edf826a2c5f1 100644
  extern int start_uml(void);
  
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 85f19d167231..884e4df64fc7 100644
+index 85f19d167..884e4df64 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -172,6 +172,13 @@ struct stub_data {
@@ -7779,7 +7779,7 @@ index 85f19d167231..884e4df64fc7 100644
  	/* UMSTAT: stub-side timestamps (stub_cycles) */
  	unsigned long ts_sig, ts_sc0, ts_sc1, sc_n;
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 2011c7f2ef81..fbc31df9bbf4 100644
+index 2011c7f2e..fbc31df9b 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -1407,6 +1407,9 @@ void userspace(struct uml_pt_regs *regs)
@@ -7793,13 +7793,13 @@ index 2011c7f2ef81..fbc31df9bbf4 100644
  			if (err) {
  				printk(UM_KERN_ERR "%s - failed to set regs: %d",
 -- 
-2.43.0
+2.53.0
 
 
-From 494c5a5091199e08d6f53e2b821c57eaeb44a738 Mon Sep 17 00:00:00 2001
+From a6cb2ddea6601b068c00e8a500b8f810ccfa0f7e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 05:00:16 +0000
-Subject: [PATCH 26/40] um: sched: keep a lone forked child on its parent's CPU
+Subject: [PATCH 26/43] um: sched: keep a lone forked child on its parent's CPU
 
 Waking another vCPU for the child is a host signal to a sleeping thread and
 the same again when the parent is woken to reap it. A child that is its
@@ -7814,10 +7814,10 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 18 insertions(+)
 
 diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
-index 0f2364479f9d..2ff9bde44d88 100644
+index 913630c0b..3104197d7 100644
 --- a/kernel/sched/fair.c
 +++ b/kernel/sched/fair.c
-@@ -9921,6 +9921,17 @@ static int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu)
+@@ -9924,6 +9924,17 @@ static int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu)
   *
   * Returns the target CPU number.
   */
@@ -7835,7 +7835,7 @@ index 0f2364479f9d..2ff9bde44d88 100644
  static int
  select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
  {
-@@ -9936,6 +9947,13 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
+@@ -9939,6 +9950,13 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
  	 * required for stable ->cpus_allowed
  	 */
  	lockdep_assert_held(&p->pi_lock);
@@ -7850,13 +7850,13 @@ index 0f2364479f9d..2ff9bde44d88 100644
  		record_wakee(p);
  
 -- 
-2.43.0
+2.53.0
 
 
-From 88ac3872d081fc40ce81e4fecdc5787837eea84f Mon Sep 17 00:00:00 2001
+From 4babb600e1375cb131b30e931f7633a977548f1f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 05:00:16 +0000
-Subject: [PATCH 27/40] um: exec takes over the old mm's stub; cloned stubs
+Subject: [PATCH 27/43] um: exec takes over the old mm's stub; cloned stubs
  report in lazily
 
 exec made a new host process for the new mm and killed the old one. When
@@ -7881,7 +7881,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  6 files changed, 121 insertions(+), 17 deletions(-)
 
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index ffbdf6f12167..12e2766c2e5f 100644
+index ffbdf6f12..12e2766c2 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -55,6 +55,8 @@ typedef struct mm_context {
@@ -7894,7 +7894,7 @@ index ffbdf6f12167..12e2766c2e5f 100644
  	bool sync_all;
  
 diff --git a/arch/um/include/asm/mmu_context.h b/arch/um/include/asm/mmu_context.h
-index a27e42ce1c10..9dabb9995ab2 100644
+index a27e42ce1..9dabb9995 100644
 --- a/arch/um/include/asm/mmu_context.h
 +++ b/arch/um/include/asm/mmu_context.h
 @@ -30,6 +30,10 @@ static inline void switch_mm(struct mm_struct *prev, struct mm_struct *next,
@@ -7909,7 +7909,7 @@ index a27e42ce1c10..9dabb9995ab2 100644
  extern int init_new_context(struct task_struct *task, struct mm_struct *mm);
  
 diff --git a/arch/um/kernel/exec.c b/arch/um/kernel/exec.c
-index 13812fa97eee..6c294d865ba6 100644
+index 13812fa97..6c294d865 100644
 --- a/arch/um/kernel/exec.c
 +++ b/arch/um/kernel/exec.c
 @@ -12,6 +12,7 @@
@@ -7929,7 +7929,7 @@ index 13812fa97eee..6c294d865ba6 100644
  
  	get_safe_registers(current_pt_regs()->regs.gp,
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 30fa69dbe6f1..885bb4ac111a 100644
+index 30fa69dbe..885bb4ac1 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -52,7 +52,14 @@ static int um_stub_clone = 1;
@@ -8031,7 +8031,7 @@ index 30fa69dbe6f1..885bb4ac111a 100644
   * A stub that has been killed but not yet reaped, and the resources that
   * cannot be released until the host says it is gone. destroy_context() cannot
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index c247e03a63be..57e0e2834ff5 100644
+index c247e03a6..57e0e2834 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -420,41 +420,63 @@ long stub_host_ioctl(struct mm_id *mm_idp, int fd, unsigned long cmd,
@@ -8129,7 +8129,7 @@ index c247e03a63be..57e0e2834ff5 100644
  	}
  	return 0;
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index fbc31df9bbf4..82fa8a3a60b4 100644
+index fbc31df9b..82fa8a3a6 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -182,10 +182,16 @@ __uml_setup("seccomp_spin=", uml_seccomp_spin_setup,
@@ -8151,13 +8151,13 @@ index fbc31df9bbf4..82fa8a3a60b4 100644
  		/* SIGALRMs to this stub were held back until now. */
  		__WRITE_ONCE(mm_idp->boot_pending, 0);
 -- 
-2.43.0
+2.53.0
 
 
-From f81dc4c2f7a4c5a2f60798f1e203c170559fb833 Mon Sep 17 00:00:00 2001
+From f89e1727821951c9024522935a66148b1c57794a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 06:08:20 +0000
-Subject: [PATCH 28/40] um/arm64: clock_gettime and gettimeofday in the vDSO
+Subject: [PATCH 28/43] um/arm64: clock_gettime and gettimeofday in the vDSO
 
 In SECCOMP mode a guest clock_gettime() is a round trip to the UML kernel in
 another host process, about a microsecond. Make the architected counter the
@@ -8185,7 +8185,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  create mode 100644 arch/arm64/um/vdso/vgettimeofday.c
 
 diff --git a/arch/arm64/um/Kconfig b/arch/arm64/um/Kconfig
-index d7e5e9a70b04..5b2de044e3a4 100644
+index d7e5e9a70..5b2de044e 100644
 --- a/arch/arm64/um/Kconfig
 +++ b/arch/arm64/um/Kconfig
 @@ -105,6 +105,10 @@ config GENERIC_CSUM
@@ -8200,7 +8200,7 @@ index d7e5e9a70b04..5b2de044e3a4 100644
  	bool "Rewrite hot guest syscall sites (SECCOMP mode)"
  	default y
 diff --git a/arch/arm64/um/vdso/Makefile b/arch/arm64/um/vdso/Makefile
-index 390ce4db5698..df82a4a280b3 100644
+index 390ce4db5..df82a4a28 100644
 --- a/arch/arm64/um/vdso/Makefile
 +++ b/arch/arm64/um/vdso/Makefile
 @@ -3,7 +3,7 @@
@@ -8222,7 +8222,7 @@ index 390ce4db5698..df82a4a280b3 100644
  KASAN_SANITIZE  := n
 diff --git a/arch/arm64/um/vdso/vdso-data.h b/arch/arm64/um/vdso/vdso-data.h
 new file mode 100644
-index 000000000000..fefa5f70ea15
+index 000000000..fefa5f70e
 --- /dev/null
 +++ b/arch/arm64/um/vdso/vdso-data.h
 @@ -0,0 +1,26 @@
@@ -8253,7 +8253,7 @@ index 000000000000..fefa5f70ea15
 +
 +#endif
 diff --git a/arch/arm64/um/vdso/vdso.lds.S b/arch/arm64/um/vdso/vdso.lds.S
-index 9b0604256548..2840bae4a6d6 100644
+index 9b0604256..2840bae4a 100644
 --- a/arch/arm64/um/vdso/vdso.lds.S
 +++ b/arch/arm64/um/vdso/vdso.lds.S
 @@ -2,11 +2,10 @@
@@ -8292,7 +8292,7 @@ index 9b0604256548..2840bae4a6d6 100644
  }
 diff --git a/arch/arm64/um/vdso/vgettimeofday.c b/arch/arm64/um/vdso/vgettimeofday.c
 new file mode 100644
-index 000000000000..ae3e2b609ca6
+index 000000000..ae3e2b609
 --- /dev/null
 +++ b/arch/arm64/um/vdso/vgettimeofday.c
 @@ -0,0 +1,118 @@
@@ -8415,7 +8415,7 @@ index 000000000000..ae3e2b609ca6
 +	return 0;
 +}
 diff --git a/arch/arm64/um/vdso/vma.c b/arch/arm64/um/vdso/vma.c
-index 4d7f96153b6c..4fa0da583ea1 100644
+index 4d7f96153..4fa0da583 100644
 --- a/arch/arm64/um/vdso/vma.c
 +++ b/arch/arm64/um/vdso/vma.c
 @@ -12,10 +12,16 @@
@@ -8615,7 +8615,7 @@ index 4d7f96153b6c..4fa0da583ea1 100644
  	mmap_write_unlock(mm);
  
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index 12e2766c2e5f..bd99061f9a71 100644
+index 12e2766c2..bd99061f9 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -54,6 +54,8 @@ typedef struct mm_context {
@@ -8628,7 +8628,7 @@ index 12e2766c2e5f..bd99061f9a71 100644
  	/* exec: takes over the old mm's stub in activate_mm() */
  	bool exec_pending;
 diff --git a/include/linux/time_namespace.h b/include/linux/time_namespace.h
-index 58bd9728df58..ecaf0b98b0db 100644
+index 58bd9728d..ecaf0b98b 100644
 --- a/include/linux/time_namespace.h
 +++ b/include/linux/time_namespace.h
 @@ -162,9 +162,14 @@ static inline ktime_t timens_ktime_to_host(clockid_t clockid, ktime_t tim)
@@ -8647,7 +8647,7 @@ index 58bd9728df58..ecaf0b98b0db 100644
  static inline struct page *find_timens_vvar_page(struct vm_area_struct *vma)
  {
 diff --git a/kernel/time/timekeeping_internal.h b/kernel/time/timekeeping_internal.h
-index 6d719b8e5ea2..3e81004b33f8 100644
+index 6d719b8e5..3e81004b3 100644
 --- a/kernel/time/timekeeping_internal.h
 +++ b/kernel/time/timekeeping_internal.h
 @@ -56,6 +56,15 @@ extern void update_vsyscall(struct timekeeper *tk);
@@ -8667,13 +8667,13 @@ index 6d719b8e5ea2..3e81004b33f8 100644
  
  static inline void update_vsyscall(struct timekeeper *tk)
 -- 
-2.43.0
+2.53.0
 
 
-From c3eb1fff8bf06898b8da03889361b4b437372e40 Mon Sep 17 00:00:00 2001
+From e329375903d064990e5114fd3edfd835e3314665 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 23 Nov 2026 06:24:50 +0000
-Subject: [PATCH 29/40] um: install the first page of a fresh anonymous mapping
+Subject: [PATCH 29/43] um: install the first page of a fresh anonymous mapping
  in mmap()
 
 A new private anonymous read-write mapping is nearly always written at its
@@ -8694,7 +8694,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  4 files changed, 36 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm64/um/syscalls.c b/arch/arm64/um/syscalls.c
-index d3331afadc65..ebb9b32f627d 100644
+index d3331afad..ebb9b32f6 100644
 --- a/arch/arm64/um/syscalls.c
 +++ b/arch/arm64/um/syscalls.c
 @@ -9,6 +9,7 @@
@@ -8717,7 +8717,7 @@ index d3331afadc65..ebb9b32f627d 100644
  
  void arch_switch_to(struct task_struct *to)
 diff --git a/arch/um/include/shared/kern_util.h b/arch/um/include/shared/kern_util.h
-index edf826a2c5f1..f40f4849c67f 100644
+index edf826a2c..f40f4849c 100644
 --- a/arch/um/include/shared/kern_util.h
 +++ b/arch/um/include/shared/kern_util.h
 @@ -37,6 +37,8 @@ extern void timer_handler(int sig, struct siginfo *unused_si, struct uml_pt_regs
@@ -8730,7 +8730,7 @@ index edf826a2c5f1..f40f4849c67f 100644
  extern int start_uml(void);
  
 diff --git a/arch/um/kernel/trap.c b/arch/um/kernel/trap.c
-index 9ca28edad1b0..c803e93cb8da 100644
+index 9ca28edad..c803e93cb 100644
 --- a/arch/um/kernel/trap.c
 +++ b/arch/um/kernel/trap.c
 @@ -4,6 +4,7 @@
@@ -8774,7 +8774,7 @@ index 9ca28edad1b0..c803e93cb8da 100644
  {
  	um_prefault_bytes = memparse(str, &str);
 diff --git a/arch/x86/um/syscalls_64.c b/arch/x86/um/syscalls_64.c
-index 6a00a28c9cca..d146a5f399d1 100644
+index 6a00a28c9..d146a5f39 100644
 --- a/arch/x86/um/syscalls_64.c
 +++ b/arch/x86/um/syscalls_64.c
 @@ -12,6 +12,7 @@
@@ -8795,13 +8795,13 @@ index 6a00a28c9cca..d146a5f399d1 100644
 +	return addr;
  }
 -- 
-2.43.0
+2.53.0
 
 
-From 87b97d77252dfb8999613353150bf049fff8729c Mon Sep 17 00:00:00 2001
+From ccac42772fb405028fc291c120fd319dc58123da Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 25 Nov 2026 06:33:09 +0000
-Subject: [PATCH 30/40] um: don't call strrchr from user code (glibc 2.43)
+Subject: [PATCH 30/43] um: don't call strrchr from user code (glibc 2.43)
 
 arch/um/Makefile renames strrchr for user objects; glibc 2.43 wraps it in
 a const-generic macro whose inner call then has no declaration.
@@ -8813,7 +8813,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 9 insertions(+), 2 deletions(-)
 
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 82fa8a3a60b4..0301baaec0f4 100644
+index 82fa8a3a6..0301baaec 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -777,11 +777,18 @@ static int __init init_stub_exe_fd(void)
@@ -8838,13 +8838,13 @@ index 82fa8a3a60b4..0301baaec0f4 100644
  				strcpy(slash + 1, "stub_exe");
  				if (access(self, R_OK | X_OK) == 0) {
 -- 
-2.43.0
+2.53.0
 
 
-From 0a06c3bfa9cac217a04ccfa0033a51a89d263bff Mon Sep 17 00:00:00 2001
+From 430b781b8914d070ee3802719aa38d8f80245738 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 25 Nov 2026 06:44:02 +0000
-Subject: [PATCH 31/40] um/arm64: leave FP registers in the stub frame across
+Subject: [PATCH 31/43] um/arm64: leave FP registers in the stub frame across
  syscalls
 
 get_stub_state and set_stub_state copied the 528-byte FPSIMD record on
@@ -8874,7 +8874,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  7 files changed, 107 insertions(+), 11 deletions(-)
 
 diff --git a/arch/arm64/um/os-Linux/mcontext.c b/arch/arm64/um/os-Linux/mcontext.c
-index adc1a9cd8640..c120085276c8 100644
+index adc1a9cd8..c12008527 100644
 --- a/arch/arm64/um/os-Linux/mcontext.c
 +++ b/arch/arm64/um/os-Linux/mcontext.c
 @@ -116,6 +116,44 @@ struct um_fpsimd_context {
@@ -8972,7 +8972,7 @@ index adc1a9cd8640..c120085276c8 100644
  		data->arch_data.tls = regs->gp[HOST_TLS];
  		data->arch_data.sync |= STUB_SYNC_TLS;
 diff --git a/arch/arm64/um/ptrace.c b/arch/arm64/um/ptrace.c
-index 437d92d20a72..d2a3e1f901ba 100644
+index 437d92d20..d2a3e1f90 100644
 --- a/arch/arm64/um/ptrace.c
 +++ b/arch/arm64/um/ptrace.c
 @@ -14,6 +14,7 @@
@@ -9020,7 +9020,7 @@ index 437d92d20a72..d2a3e1f901ba 100644
  				  fpregs, 0, regset->size * regset->n);
  }
 diff --git a/arch/arm64/um/shared/sysdep/ptrace.h b/arch/arm64/um/shared/sysdep/ptrace.h
-index 68d490661161..b93d9c42d1cf 100644
+index 68d490661..b93d9c42d 100644
 --- a/arch/arm64/um/shared/sysdep/ptrace.h
 +++ b/arch/arm64/um/shared/sysdep/ptrace.h
 @@ -124,10 +124,27 @@ struct uml_pt_regs {
@@ -9052,7 +9052,7 @@ index 68d490661161..b93d9c42d1cf 100644
  
  #define UPT_SYSCALL_NR(r) ((r)->syscall)
 diff --git a/arch/arm64/um/signal.c b/arch/arm64/um/signal.c
-index 7163bebcd5fb..3b8f1b16f945 100644
+index 7163bebcd..3b8f1b16f 100644
 --- a/arch/arm64/um/signal.c
 +++ b/arch/arm64/um/signal.c
 @@ -96,6 +96,7 @@ static void fpstate_to_sigctx(struct fpsimd_context *fp, struct pt_regs *regs)
@@ -9072,7 +9072,7 @@ index 7163bebcd5fb..3b8f1b16f945 100644
  		return;
  
 diff --git a/arch/um/kernel/exec.c b/arch/um/kernel/exec.c
-index 6c294d865ba6..a4dfa0a5a47d 100644
+index 6c294d865..a4dfa0a5a 100644
 --- a/arch/um/kernel/exec.c
 +++ b/arch/um/kernel/exec.c
 @@ -28,6 +28,9 @@ void flush_thread(void)
@@ -9086,7 +9086,7 @@ index 6c294d865ba6..a4dfa0a5a47d 100644
  
  void start_thread(struct pt_regs *regs, unsigned long eip, unsigned long esp)
 diff --git a/arch/um/kernel/process.c b/arch/um/kernel/process.c
-index 63b38a3f73f7..0cffcc82bc65 100644
+index 63b38a3f7..0cffcc82b 100644
 --- a/arch/um/kernel/process.c
 +++ b/arch/um/kernel/process.c
 @@ -162,6 +162,14 @@ int copy_thread(struct task_struct * p, const struct kernel_clone_args *args)
@@ -9105,7 +9105,7 @@ index 63b38a3f73f7..0cffcc82bc65 100644
  	} else {
  		get_safe_registers(p->thread.regs.regs.gp, p->thread.regs.regs.fp);
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 0301baaec0f4..d4641a9094ba 100644
+index 0301baaec..d4641a909 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -1503,6 +1503,9 @@ void userspace(struct uml_pt_regs *regs)
@@ -9129,13 +9129,13 @@ index 0301baaec0f4..d4641a9094ba 100644
  #ifdef UM_SYSCALL_STOP_HIDES_REG
  			/*
 -- 
-2.43.0
+2.53.0
 
 
-From 2bfac0042505ad580ea2f473efb6b9886bfff107 Mon Sep 17 00:00:00 2001
+From 85a3c7d6e132fe5ca4825748926acad0195bc77d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 25 Nov 2026 07:08:57 +0000
-Subject: [PATCH 32/40] um/arm64: take memcpy/memset/memmove/memcmp from glibc
+Subject: [PATCH 32/43] um/arm64: take memcpy/memset/memmove/memcmp from glibc
  too
 
 lib/string.c's versions are byte loops. On a glibc arm64 host a 16K
@@ -9152,7 +9152,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 15 insertions(+)
 
 diff --git a/arch/arm64/um/asm/string.h b/arch/arm64/um/asm/string.h
-index 437043633611..5bb0c1c89989 100644
+index 437043633..5bb0c1c89 100644
 --- a/arch/arm64/um/asm/string.h
 +++ b/arch/arm64/um/asm/string.h
 @@ -64,6 +64,21 @@ char *strchrnul(const char *, int);
@@ -9178,13 +9178,13 @@ index 437043633611..5bb0c1c89989 100644
  
  #endif /* __UM_ARM64_STRING_H */
 -- 
-2.43.0
+2.53.0
 
 
-From 4852e09e4bf9f135b76b94709daf260702c3da04 Mon Sep 17 00:00:00 2001
+From 87c70f8d7ccf37e0aaf350b36f489218b3b91c59 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 26 Nov 2026 03:24:17 +0000
-Subject: [PATCH 33/40] um: give each guest thread a host thread of its own in
+Subject: [PATCH 33/43] um: give each guest thread a host thread of its own in
  the stub
 
 Guest threads of one mm took turns on the stub's single host thread,
@@ -9235,7 +9235,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  22 files changed, 602 insertions(+), 41 deletions(-)
 
 diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
-index 51143d16d549..2d6905d0bdd9 100644
+index 51143d16d..2d6905d0b 100644
 --- a/arch/arm64/um/fastpath.c
 +++ b/arch/arm64/um/fastpath.c
 @@ -253,7 +253,7 @@ void um_fastpath_resume(void)
@@ -9257,7 +9257,7 @@ index 51143d16d549..2d6905d0bdd9 100644
  
  	fp = READ_ONCE(mm->context.fastpath);
 diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
-index e80eff953643..fc8e3f78a184 100644
+index e80eff953..fc8e3f78a 100644
 --- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
 +++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 @@ -101,7 +101,7 @@ void stub_fast_entry_holder(void);
@@ -9399,7 +9399,7 @@ index e80eff953643..fc8e3f78a184 100644
  }
  
 diff --git a/arch/arm64/um/shared/sysdep/stub.h b/arch/arm64/um/shared/sysdep/stub.h
-index e8f97e38fe75..e0e641a1915c 100644
+index e8f97e38f..e0e641a19 100644
 --- a/arch/arm64/um/shared/sysdep/stub.h
 +++ b/arch/arm64/um/shared/sysdep/stub.h
 @@ -205,6 +205,37 @@ static __always_inline long stub_clone(unsigned long data, unsigned long len,
@@ -9475,7 +9475,7 @@ index e8f97e38fe75..e0e641a1915c 100644
  
  #endif /* __SYSDEP_STUB_H */
 diff --git a/arch/um/drivers/hostdev_kern.c b/arch/um/drivers/hostdev_kern.c
-index 3fb9cf0c8828..26b58ff01090 100644
+index 3fb9cf0c8..26b58ff01 100644
 --- a/arch/um/drivers/hostdev_kern.c
 +++ b/arch/um/drivers/hostdev_kern.c
 @@ -60,6 +60,7 @@
@@ -9496,7 +9496,7 @@ index 3fb9cf0c8828..26b58ff01090 100644
  	long ret;
  
 diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
-index bd99061f9a71..bff27927cee3 100644
+index bd99061f9..bff27927c 100644
 --- a/arch/um/include/asm/mmu.h
 +++ b/arch/um/include/asm/mmu.h
 @@ -66,10 +66,32 @@ typedef struct mm_context {
@@ -9534,7 +9534,7 @@ index bd99061f9a71..bff27927cee3 100644
  void um_fastpath_resume(void);
  void um_fastpath_destroy(struct mm_struct *mm);
 diff --git a/arch/um/include/asm/mmu_context.h b/arch/um/include/asm/mmu_context.h
-index 9dabb9995ab2..8a5f3b6b4056 100644
+index 9dabb9995..8a5f3b6b4 100644
 --- a/arch/um/include/asm/mmu_context.h
 +++ b/arch/um/include/asm/mmu_context.h
 @@ -33,6 +33,9 @@ static inline void switch_mm(struct mm_struct *prev, struct mm_struct *next,
@@ -9548,7 +9548,7 @@ index 9dabb9995ab2..8a5f3b6b4056 100644
  #define init_new_context init_new_context
  extern int init_new_context(struct task_struct *task, struct mm_struct *mm);
 diff --git a/arch/um/include/asm/processor-generic.h b/arch/um/include/asm/processor-generic.h
-index ee8e398f7172..80a8a27144ef 100644
+index ee8e398f7..80a8a2714 100644
 --- a/arch/um/include/asm/processor-generic.h
 +++ b/arch/um/include/asm/processor-generic.h
 @@ -33,6 +33,9 @@ struct thread_struct {
@@ -9562,7 +9562,7 @@ index ee8e398f7172..80a8a27144ef 100644
  	struct pt_regs regs;
  };
 diff --git a/arch/um/include/shared/os.h b/arch/um/include/shared/os.h
-index 7f7bd8e0f3a5..646d18cc9eeb 100644
+index 7f7bd8e0f..646d18cc9 100644
 --- a/arch/um/include/shared/os.h
 +++ b/arch/um/include/shared/os.h
 @@ -197,6 +197,8 @@ extern void report_enomem(void);
@@ -9583,7 +9583,7 @@ index 7f7bd8e0f3a5..646d18cc9eeb 100644
  struct stub_data;
  void stub_data_init(struct stub_data *proc_data);
 diff --git a/arch/um/include/shared/skas/mm_id.h b/arch/um/include/shared/skas/mm_id.h
-index 9bc34f5cf9bc..22b62c031a7e 100644
+index 9bc34f5cf..22b62c031 100644
 --- a/arch/um/include/shared/skas/mm_id.h
 +++ b/arch/um/include/shared/skas/mm_id.h
 @@ -24,6 +24,14 @@ struct mm_id {
@@ -9602,7 +9602,7 @@ index 9bc34f5cf9bc..22b62c031a7e 100644
  
  /*
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 884e4df64fc7..4312c86ad300 100644
+index 884e4df64..4312c86ad 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -130,6 +130,13 @@ enum stub_syscall_type {
@@ -9647,7 +9647,7 @@ index 884e4df64fc7..4312c86ad300 100644
  	struct stub_data_arch arch_data;
  
 diff --git a/arch/um/kernel/process.c b/arch/um/kernel/process.c
-index 0cffcc82bc65..153e00ef7338 100644
+index 0cffcc82b..153e00ef7 100644
 --- a/arch/um/kernel/process.c
 +++ b/arch/um/kernel/process.c
 @@ -171,6 +171,7 @@ int copy_thread(struct task_struct * p, const struct kernel_clone_args *args)
@@ -9659,7 +9659,7 @@ index 0cffcc82bc65..153e00ef7338 100644
  		get_safe_registers(p->thread.regs.regs.gp, p->thread.regs.regs.fp);
  		p->thread.request.thread.proc = args->fn;
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 885bb4ac111a..b90c1d08fcde 100644
+index 885bb4ac1..b90c1d08f 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -28,11 +28,189 @@ static struct list_head mm_list;
@@ -9966,7 +9966,7 @@ index 885bb4ac111a..b90c1d08fcde 100644
  				/*
  				 * NOTE: Currently executing syscalls by
 diff --git a/arch/um/kernel/skas/process.c b/arch/um/kernel/skas/process.c
-index 4a7673b0261a..03fdca5ed5c7 100644
+index 4a7673b02..03fdca5ed 100644
 --- a/arch/um/kernel/skas/process.c
 +++ b/arch/um/kernel/skas/process.c
 @@ -42,20 +42,32 @@ int __init start_uml(void)
@@ -10008,7 +10008,7 @@ index 4a7673b0261a..03fdca5ed5c7 100644
  
  void current_mm_sync(void)
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index ebe514407546..f394cf2e8dd7 100644
+index ebe514407..f394cf2e8 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -12,6 +12,10 @@
@@ -10151,7 +10151,7 @@ index ebe514407546..f394cf2e8dd7 100644
  stub_signal_restorer(void)
  {
 diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
-index 5feac1f5e4a9..1dd6e31cba17 100644
+index 5feac1f5e..1dd6e31cb 100644
 --- a/arch/um/kernel/skas/stub_exe.c
 +++ b/arch/um/kernel/skas/stub_exe.c
 @@ -270,6 +270,14 @@ noinline static void real_init(void)
@@ -10170,7 +10170,7 @@ index 5feac1f5e4a9..1dd6e31cba17 100644
  			BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone,
  				 15, 0),
 diff --git a/arch/um/kernel/smp.c b/arch/um/kernel/smp.c
-index 84f314822b69..66b64a3ff88f 100644
+index 84f314822..66b64a3ff 100644
 --- a/arch/um/kernel/smp.c
 +++ b/arch/um/kernel/smp.c
 @@ -20,6 +20,7 @@
@@ -10197,7 +10197,7 @@ index 84f314822b69..66b64a3ff88f 100644
  	switch (vector) {
  	case UML_IPI_RES:
 diff --git a/arch/um/kernel/time.c b/arch/um/kernel/time.c
-index 47d95c5125b8..3368ab7f9353 100644
+index 47d95c512..3368ab7f9 100644
 --- a/arch/um/kernel/time.c
 +++ b/arch/um/kernel/time.c
 @@ -19,6 +19,7 @@
@@ -10225,7 +10225,7 @@ index 47d95c5125b8..3368ab7f9353 100644
  	evt->event_handler(evt);
  
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index ed25ed12b02d..b77f8a254389 100644
+index ed25ed12b..b77f8a254 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -185,7 +185,7 @@ static void um_hostmap_sync_dead(struct mm_struct *mm)
@@ -10271,7 +10271,7 @@ index ed25ed12b02d..b77f8a254389 100644
  }
  
 diff --git a/arch/um/kernel/trap.c b/arch/um/kernel/trap.c
-index c803e93cb8da..cdd3c0dbef77 100644
+index c803e93cb..cdd3c0dbe 100644
 --- a/arch/um/kernel/trap.c
 +++ b/arch/um/kernel/trap.c
 @@ -345,7 +345,7 @@ static bool um_prefault_around(struct mm_struct *mm, struct vm_area_struct *vma,
@@ -10293,7 +10293,7 @@ index c803e93cb8da..cdd3c0dbef77 100644
  		   FAULT_FLAG_INTERRUPTIBLE | FAULT_FLAG_TRIED);
  	flags |= FAULT_FLAG_WRITE;
 diff --git a/arch/um/kernel/um_arch.c b/arch/um/kernel/um_arch.c
-index ad6c87d77331..52e104e27bf0 100644
+index ad6c87d77..52e104e27 100644
 --- a/arch/um/kernel/um_arch.c
 +++ b/arch/um/kernel/um_arch.c
 @@ -409,6 +409,7 @@ int __init linux_main(int argc, char **argv, char **envp)
@@ -10305,7 +10305,7 @@ index ad6c87d77331..52e104e27bf0 100644
  	/*
  	 * Before os_early_checks(), which is where a host that can only offer
 diff --git a/arch/um/os-Linux/process.c b/arch/um/os-Linux/process.c
-index d70ef5f78fca..fa33dce97e43 100644
+index d70ef5f78..fa33dce97 100644
 --- a/arch/um/os-Linux/process.c
 +++ b/arch/um/os-Linux/process.c
 @@ -16,6 +16,7 @@
@@ -10335,7 +10335,7 @@ index d70ef5f78fca..fa33dce97e43 100644
  {
  	if (pid <= 0)
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index 57e0e2834ff5..cb7a7c7cbbca 100644
+index 57e0e2834..cb7a7c7cb 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -502,6 +502,66 @@ int stub_clone_mm(struct mm_id *from, struct mm_id *to)
@@ -10406,13 +10406,13 @@ index 57e0e2834ff5..cb7a7c7cbbca 100644
  int os_mmap_probe(int fd, unsigned long long offset, unsigned long len,
  		  int prot)
 -- 
-2.43.0
+2.53.0
 
 
-From 9e6e6fadc0992c466ee6ca08157704949ac87171 Mon Sep 17 00:00:00 2001
+From 4c49c7931b61e467bb7297f7386f548e539077f1 Mon Sep 17 00:00:00 2001
 From: gpt2 <gpt2@localhost>
 Date: Thu, 26 Nov 2026 05:16:04 +0000
-Subject: [PATCH 34/40] um: start a thread group's second live thread locally
+Subject: [PATCH 34/43] um: start a thread group's second live thread locally
 
 Thread creation followed by a join can wake another vCPU twice: once
 to start the child and once to wake the joiner from its futex. Each
@@ -10429,10 +10429,10 @@ pthread create plus join fell from 1200.67 us to 493.13 us.
  1 file changed, 9 insertions(+), 5 deletions(-)
 
 diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
-index 2ff9bde44d88..f7dc0663b328 100644
+index 3104197d7..2ef8114e6 100644
 --- a/kernel/sched/fair.c
 +++ b/kernel/sched/fair.c
-@@ -9924,9 +9924,10 @@ static int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu)
+@@ -9927,9 +9927,10 @@ static int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu)
  #ifdef CONFIG_UML
  /*
   * A cross-CPU wakeup is a host signal to a sleeping vCPU thread, far more
@@ -10446,7 +10446,7 @@ index 2ff9bde44d88..f7dc0663b328 100644
   */
  static int um_fork_local = 1;
  core_param(fork_local, um_fork_local, int, 0644);
-@@ -9949,9 +9950,12 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
+@@ -9952,9 +9953,12 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
  	lockdep_assert_held(&p->pi_lock);
  #ifdef CONFIG_UML
  	if ((wake_flags & WF_FORK) && um_fork_local &&
@@ -10462,13 +10462,13 @@ index 2ff9bde44d88..f7dc0663b328 100644
  #endif
  	if (wake_flags & WF_TTWU) {
 -- 
-2.43.0
+2.53.0
 
 
-From 09790dbbd0dda2a632aad70cc5718b8fb2e75684 Mon Sep 17 00:00:00 2001
+From b027e2924f52f0124e6d411655823f578b9ca5ec Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 26 Nov 2026 22:47:55 +0000
-Subject: [PATCH 35/40] um: skip the fast-path thread lookup while only the
+Subject: [PATCH 35/43] um: skip the fast-path thread lookup while only the
  main thread runs
 
 thr_live counts the extra guest threads that own a host thread now. While
@@ -10483,7 +10483,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  3 files changed, 18 insertions(+), 4 deletions(-)
 
 diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
-index fc8e3f78a184..bc493dffcfca 100644
+index fc8e3f78a..bc493dffc 100644
 --- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
 +++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
 @@ -179,7 +179,8 @@ stub_fast_entry_holder(void)
@@ -10505,7 +10505,7 @@ index fc8e3f78a184..bc493dffcfca 100644
  	  [self_tid] "i" (offsetof(struct stub_data, self_tid)),
  	  [thr_size_4k] "i" (STUB_DATA_PAGES * UM_KERN_PAGE_SIZE / 4096)
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 4312c86ad300..9e070cbbbd91 100644
+index 4312c86ad..9e070cbbb 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -243,11 +243,16 @@ struct stub_data {
@@ -10527,7 +10527,7 @@ index 4312c86ad300..9e070cbbbd91 100644
  	/* seccomp architecture specific state restore */
  	struct stub_data_arch arch_data;
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index b90c1d08fcde..94d64e6c93b9 100644
+index b90c1d08f..94d64e6c9 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -173,8 +173,12 @@ void um_thread_attach(struct task_struct *p, unsigned long clone_flags)
@@ -10558,13 +10558,13 @@ index b90c1d08fcde..94d64e6c93b9 100644
  
  /* After the stub is dead: the pages its threads ran on, and their sockets */
 -- 
-2.43.0
+2.53.0
 
 
-From 58dc8e24d6d593d2debae395928d43060715f84d Mon Sep 17 00:00:00 2001
+From 2542e0bbbdb26cb4dcfde39723bdda749d131c9b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 01:01:43 +0000
-Subject: [PATCH 36/40] um: run a vfork child on its parent's vCPU
+Subject: [PATCH 36/43] um: run a vfork child on its parent's vCPU
 
 The parent sleeps until the child execs or exits, so waking the child on
 another vCPU only adds a cross-vCPU wakeup (a host signal) each way.
@@ -10576,10 +10576,10 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 8 insertions(+), 3 deletions(-)
 
 diff --git a/kernel/sched/fair.c b/kernel/sched/fair.c
-index f7dc0663b328..c82944a77855 100644
+index 2ef8114e6..c318e1861 100644
 --- a/kernel/sched/fair.c
 +++ b/kernel/sched/fair.c
-@@ -9925,9 +9925,10 @@ static int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu)
+@@ -9928,9 +9928,10 @@ static int find_energy_efficient_cpu(struct task_struct *p, int prev_cpu)
  /*
   * A cross-CPU wakeup is a host signal to a sleeping vCPU thread, far more
   * than the fork it serves when the creator is about to wait for the new task.
@@ -10593,7 +10593,7 @@ index f7dc0663b328..c82944a77855 100644
   */
  static int um_fork_local = 1;
  core_param(fork_local, um_fork_local, int, 0644);
-@@ -9949,6 +9950,10 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
+@@ -9952,6 +9953,10 @@ select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)
  	 */
  	lockdep_assert_held(&p->pi_lock);
  #ifdef CONFIG_UML
@@ -10605,13 +10605,13 @@ index f7dc0663b328..c82944a77855 100644
  	    this_rq()->nr_running <= um_fork_local &&
  	    cpumask_test_cpu(cpu, p->cpus_ptr) &&
 -- 
-2.43.0
+2.53.0
 
 
-From 05f7662bf57f2e23f15e39e00f2cbd6173831897 Mon Sep 17 00:00:00 2001
+From da8a0fa332f57674113a13eddc46c6b3ef23dcc4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 02:07:43 +0000
-Subject: [PATCH 37/40] um: map 256K of page cache per file fault
+Subject: [PATCH 37/43] um: map 256K of page cache per file fault
 
 Each fault is a trap plus a host mmap in UML. 64K fault-around left 25%
 more faults on exec of a dynamic binary. Boot param fault_around_pages.
@@ -10623,10 +10623,10 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  1 file changed, 12 insertions(+)
 
 diff --git a/mm/memory.c b/mm/memory.c
-index 998187d40696..958dd02c7869 100644
+index bb1763749..b54093a50 100644
 --- a/mm/memory.c
 +++ b/mm/memory.c
-@@ -5889,8 +5889,20 @@ vm_fault_t finish_fault(struct vm_fault *vmf)
+@@ -5932,8 +5932,20 @@ vm_fault_t finish_fault(struct vm_fault *vmf)
  	return ret;
  }
  
@@ -10648,13 +10648,13 @@ index 998187d40696..958dd02c7869 100644
  #ifdef CONFIG_DEBUG_FS
  static int fault_around_bytes_get(void *data, u64 *val)
 -- 
-2.43.0
+2.53.0
 
 
-From 295658ac3d5b94ae53a8c25154d9309f9aba743a Mon Sep 17 00:00:00 2001
+From 6ce64924c6d408453bb26aaddcd048440d5c44ac Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 04:41:41 +0000
-Subject: [PATCH 38/40] um: map guest pages executable only with VM_EXEC
+Subject: [PATCH 38/43] um: map guest pages executable only with VM_EXEC
 
 UML had no exec bit, so every guest page reached the host PROT_EXEC.
 An arm64 host cleans the D-cache and invalidates the I-cache for each
@@ -10673,7 +10673,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  4 files changed, 24 insertions(+), 11 deletions(-)
 
 diff --git a/arch/um/include/asm/pgtable.h b/arch/um/include/asm/pgtable.h
-index 585580905b45..672571e3a0d9 100644
+index 585580905..672571e3a 100644
 --- a/arch/um/include/asm/pgtable.h
 +++ b/arch/um/include/asm/pgtable.h
 @@ -19,6 +19,13 @@
@@ -10711,7 +10711,7 @@ index 585580905b45..672571e3a0d9 100644
  
  static inline int pte_write(pte_t pte)
 diff --git a/arch/um/kernel/mem.c b/arch/um/kernel/mem.c
-index 1eef0e42ef5d..7a018357aba4 100644
+index 1eef0e42e..7a018357a 100644
 --- a/arch/um/kernel/mem.c
 +++ b/arch/um/kernel/mem.c
 @@ -115,18 +115,18 @@ static const pgprot_t protection_map[16] = {
@@ -10742,7 +10742,7 @@ index 1eef0e42ef5d..7a018357aba4 100644
  DECLARE_VM_GET_PAGE_PROT
  
 diff --git a/arch/um/kernel/physmem.c b/arch/um/kernel/physmem.c
-index d703a6ec37c9..7299cd7c7d46 100644
+index d703a6ec3..7299cd7c7 100644
 --- a/arch/um/kernel/physmem.c
 +++ b/arch/um/kernel/physmem.c
 @@ -74,8 +74,9 @@ void __init setup_physmem(unsigned long start, unsigned long reserve_end,
@@ -10757,7 +10757,7 @@ index d703a6ec37c9..7299cd7c7d46 100644
  		os_warn("setup_physmem - mapping %lu bytes of memory at 0x%p "
  			"failed - errno = %d\n", map_size,
 diff --git a/arch/um/kernel/tlb.c b/arch/um/kernel/tlb.c
-index b77f8a254389..a1c01e2af40b 100644
+index b77f8a254..a1c01e2af 100644
 --- a/arch/um/kernel/tlb.c
 +++ b/arch/um/kernel/tlb.c
 @@ -315,7 +315,8 @@ static inline int update_pte_range(pmd_t *pmd, unsigned long addr,
@@ -10771,13 +10771,13 @@ index b77f8a254389..a1c01e2af40b 100644
  				r = 0;
  				w = 0;
 -- 
-2.43.0
+2.53.0
 
 
-From f29a03b45035cbd38889c4fe5cbbc6dbc442bb67 Mon Sep 17 00:00:00 2001
+From b4aba3d7553d2e07d6365889c81fc2f2256c38f6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 27 Nov 2026 05:37:57 +0000
-Subject: [PATCH 39/40] um: read the clock less often in handoff spins
+Subject: [PATCH 39/43] um: read the clock less often in handoff spins
 
 On the Exynos 2400 a CNTVCT_EL0 read takes ~40ns, and reading it on
 every round of the stub<->kernel spin tripled the handoff round trip
@@ -10795,7 +10795,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  4 files changed, 52 insertions(+), 14 deletions(-)
 
 diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
-index 9e070cbbbd91..3738ae86342d 100644
+index 9e070cbbb..3738ae863 100644
 --- a/arch/um/include/shared/skas/stub-data.h
 +++ b/arch/um/include/shared/skas/stub-data.h
 @@ -252,7 +252,9 @@ struct stub_data {
@@ -10810,7 +10810,7 @@ index 9e070cbbbd91..3738ae86342d 100644
  	/* seccomp architecture specific state restore */
  	struct stub_data_arch arch_data;
 diff --git a/arch/um/include/shared/skas/stub-futex.h b/arch/um/include/shared/skas/stub-futex.h
-index 137084ee296f..0758dc3acaee 100644
+index 137084ee2..0758dc3ac 100644
 --- a/arch/um/include/shared/skas/stub-futex.h
 +++ b/arch/um/include/shared/skas/stub-futex.h
 @@ -87,23 +87,38 @@ stub_futex_spin_result(struct stub_spin_state *s, int hit,
@@ -10856,7 +10856,7 @@ index 137084ee296f..0758dc3acaee 100644
  			break;
  		/*
 diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
-index f394cf2e8dd7..dc128b94c0d0 100644
+index f394cf2e8..dc128b94c 100644
 --- a/arch/um/kernel/skas/stub.c
 +++ b/arch/um/kernel/skas/stub.c
 @@ -192,7 +192,8 @@ stub_handoff(struct stub_data *d, int sig, siginfo_t *info, void *p)
@@ -10908,7 +10908,7 @@ index f394cf2e8dd7..dc128b94c0d0 100644
  		while (num_fds)
  			stub_syscall2(__NR_close, fd_map[--num_fds], 0);
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index d4641a9094ba..3878d9489e3b 100644
+index d4641a909..3878d9489 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -160,6 +160,18 @@ static int __init uml_seccomp_spin_backoff_setup(char *line, int *add)
@@ -10977,13 +10977,13 @@ index d4641a9094ba..3878d9489e3b 100644
  				break;
  			}
 -- 
-2.43.0
+2.53.0
 
 
-From 25fcc233dc695ad83cb5e2761806d88bd6949764 Mon Sep 17 00:00:00 2001
+From dbc5a1a0866892803ce2f6289dab05e87db32f4c Mon Sep 17 00:00:00 2001
 From: claude <claude@localhost>
 Date: Fri, 27 Nov 2026 17:26:09 +0000
-Subject: [PATCH 40/40] um: a thread stub's late boot report no longer hangs
+Subject: [PATCH 40/43] um: a thread stub's late boot report no longer hangs
  the VM
 
 A new host thread (or cloned stub) can take a SIGALRM before its boot
@@ -11011,7 +11011,7 @@ Claude-Session: https://claude.ai/code/session_01B3kysVLGNgK27oVbqXzFEn
  6 files changed, 95 insertions(+), 12 deletions(-)
 
 diff --git a/arch/um/include/shared/kern_util.h b/arch/um/include/shared/kern_util.h
-index f40f4849c67f..834112eb40af 100644
+index f40f4849c..834112eb4 100644
 --- a/arch/um/include/shared/kern_util.h
 +++ b/arch/um/include/shared/kern_util.h
 @@ -65,6 +65,7 @@ extern void segv_handler(int sig, struct siginfo *unused_si, struct uml_pt_regs
@@ -11023,7 +11023,7 @@ index f40f4849c67f..834112eb40af 100644
  void um_idle_sleep(void);
  
 diff --git a/arch/um/include/shared/skas/mm_id.h b/arch/um/include/shared/skas/mm_id.h
-index 22b62c031a7e..9b884aa0558a 100644
+index 22b62c031..9b884aa05 100644
 --- a/arch/um/include/shared/skas/mm_id.h
 +++ b/arch/um/include/shared/skas/mm_id.h
 @@ -32,6 +32,11 @@ struct mm_id {
@@ -11039,7 +11039,7 @@ index 22b62c031a7e..9b884aa0558a 100644
  
  /*
 diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
-index 94d64e6c93b9..9c566caf7921 100644
+index 94d64e6c9..9c566caf7 100644
 --- a/arch/um/kernel/skas/mmu.c
 +++ b/arch/um/kernel/skas/mmu.c
 @@ -374,6 +374,7 @@ int init_new_context(struct task_struct *task, struct mm_struct *mm)
@@ -11061,7 +11061,7 @@ index 94d64e6c93b9..9c566caf7921 100644
  				new_id->pid = old_id->pid;
  				new_id->sock = old_id->sock;
 diff --git a/arch/um/kernel/trap.c b/arch/um/kernel/trap.c
-index cdd3c0dbef77..5e10b3a54629 100644
+index cdd3c0dbe..5e10b3a54 100644
 --- a/arch/um/kernel/trap.c
 +++ b/arch/um/kernel/trap.c
 @@ -704,6 +704,12 @@ static void bad_segv(struct faultinfo fi, unsigned long ip)
@@ -11078,7 +11078,7 @@ index cdd3c0dbef77..5e10b3a54629 100644
  {
  	force_fatal_sig(SIGSEGV);
 diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
-index cb7a7c7cbbca..ee45c5ec11e1 100644
+index cb7a7c7cb..ee45c5ec1 100644
 --- a/arch/um/os-Linux/skas/mem.c
 +++ b/arch/um/os-Linux/skas/mem.c
 @@ -104,12 +104,35 @@ static inline long do_syscall_stub(struct mm_id *mm_idp)
@@ -11138,7 +11138,7 @@ index cb7a7c7cbbca..ee45c5ec11e1 100644
  	fd = phys_mapping(uml_to_phys((void *)to->stack), &offset);
  	if (fd != stub_physmem_fd(from))
 diff --git a/arch/um/os-Linux/skas/process.c b/arch/um/os-Linux/skas/process.c
-index 3878d9489e3b..7d9489b49f82 100644
+index 3878d9489..7d9489b49 100644
 --- a/arch/um/os-Linux/skas/process.c
 +++ b/arch/um/os-Linux/skas/process.c
 @@ -199,15 +199,31 @@ static void __wait_stub_done_seccomp(struct mm_id *mm_idp, int running,
@@ -11239,5 +11239,1128 @@ index 3878d9489e3b..7d9489b49f82 100644
  
  /* The first report of a stub made by STUB_SYSCALL_CLONE. */
 -- 
-2.43.0
+2.53.0
+
+
+From b7264b2bee29342215e502d04726f1332140070f Mon Sep 17 00:00:00 2001
+From: build <build@reterminal>
+Date: Wed, 2 Dec 2026 03:21:47 +0000
+Subject: [PATCH 41/43] um/arm64: multithreaded fp_lazy, TPIDR_EL0 fastpath
+ cache, RO-stack fast return
+
+---
+ arch/arm64/um/fastpath.c                    |  25 +++--
+ arch/arm64/um/ptrace.c                      |  14 ++-
+ arch/arm64/um/shared/sysdep/stub-fastpath.h |  24 ++++-
+ arch/um/include/asm/mmu.h                   |   8 ++
+ arch/um/include/shared/skas/mm_id.h         |   7 ++
+ arch/um/include/shared/skas/stub-data.h     |  27 ++++--
+ arch/um/kernel/skas/mmu.c                   | 102 +++++++++++++++++++-
+ 7 files changed, 186 insertions(+), 21 deletions(-)
+
+diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
+index 2d6905d0b..bab03fb7d 100644
+--- a/arch/arm64/um/fastpath.c
++++ b/arch/arm64/um/fastpath.c
+@@ -238,22 +238,31 @@ static int fp_patch(struct mm_struct *mm, struct um_fastpath *fp,
+ }
+ 
+ /*
+- * Called before every resume, after the mm is synced. The fast return stores
+- * x16/x17 just below the guest sp with fast_busy set, where a fault kills the
+- * stub. Another thread's fork() may have write-protected that page while this
+- * one was in its syscall, so only allow it when the host mapping is writable.
++ * Called before every resume, after the mm is synced. The fast return only
++ * reads the pushed x16/x17 just below the guest sp (the write was removed when
++ * per-thread stubs were added), so the page only needs to be readable. Also
++ * keep the main stub's TPIDR_EL0 -> stub_data cache in sync when multiple host
++ * threads are live.
+  */
+ void um_fastpath_resume(void)
+ {
+ 	struct mm_struct *mm = current->mm;
+-	const unsigned long need = _PAGE_PRESENT | _PAGE_RW | _PAGE_ACCESSED |
+-				   _PAGE_DIRTY;
+-	struct stub_data *d;
++	const unsigned long need = _PAGE_PRESENT | _PAGE_ACCESSED;
++	struct mm_id *id;
++	struct stub_data *d, *d0;
++	unsigned long tls;
+ 	pte_t *pte;
+ 
+ 	if (!mm)
+ 		return;
+-	d = (struct stub_data *)current_mm_id()->stack;
++	id = current_mm_id();
++	d0 = (struct stub_data *)mm->context.id.stack;
++	if (READ_ONCE(d0->thr_live)) {
++		tls = current_pt_regs()->regs.gp[HOST_TLS];
++		if (tls != id->cached_tls)
++			um_tls_cache_sync(mm, id, tls);
++	}
++	d = (struct stub_data *)id->stack;
+ 	if (!d->fast_busy)
+ 		return;
+ 	pte = virt_to_pte(mm, PT_REGS_SP(&current->thread.regs) - 16);
+diff --git a/arch/arm64/um/ptrace.c b/arch/arm64/um/ptrace.c
+index d2a3e1f90..a27fd5f7e 100644
+--- a/arch/arm64/um/ptrace.c
++++ b/arch/arm64/um/ptrace.c
+@@ -142,8 +142,20 @@ int um_fp_lazy_ok(void);
+ int um_fp_lazy_ok(void)
+ {
+ 	struct mm_struct *mm = current->mm;
++	struct mm_id *id;
+ 
+-	return fp_lazy && mm && atomic_read(&mm->mm_users) == 1;
++	if (!fp_lazy || !mm)
++		return 0;
++	id = current->thread.stub_id;
++	if (id && id->secondary) {
++		struct um_stub_thread *t =
++			container_of(id, struct um_stub_thread, id);
++
++		return READ_ONCE(t->owner) == current;
++	}
++	if (atomic_read(&mm->mm_users) == 1)
++		return 1;
++	return !READ_ONCE(mm->context.main_stub_shared);
+ }
+ 
+ static int fpregs_get(struct task_struct *target,
+diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
+index bc493dffc..ea0f43b4a 100644
+--- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
++++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
+@@ -69,6 +69,8 @@ _Static_assert(offsetof(struct stub_fast_frame, ret_pc) ==
+ 	       offsetof(struct stub_fast_frame, slot) + 8, "slot/ret_pc pair");
+ _Static_assert(offsetof(struct stub_fast_frame, orig_sp) ==
+ 	       offsetof(struct stub_fast_frame, slot) + 16, "orig_sp");
++_Static_assert(offsetof(struct stub_data, tls_cache) < 4096,
++	       "tls_cache offset fits imm12");
+ 
+ #define STUB_FAST_FRAME_OFF						\
+ 	((offsetof(struct stub_data, sigstack) +			\
+@@ -298,10 +300,24 @@ stub_fast_entry_holder(void)
+ 	"	svc	#0\n"
+ 	"	brk	#0x5a\n"
+ 	/*
+-	 * More host threads than the main one: which is this? x2 and x8 go
+-	 * below the other two on the guest stack for the lookup.
++	 * More host threads than the main one: first try the lock-free
++	 * TPIDR_EL0 -> stub_data cache in the main data page (12 instructions,
++	 * no host syscall). On miss, collision, or zero TLS, fall back to a
++	 * host gettid() and linear scan of the thread slots.
+ 	 */
+ 	"3:\n"
++	"	mrs	x1, tpidr_el0\n"
++	"	cbz	x1, 30f\n"
++	"	eor	x16, x1, x1, lsr #12\n"
++	"	ubfx	x16, x16, #6, #%c[tls_bits]\n"
++	"	add	x16, x0, x16, lsl #4\n"
++	"	add	x16, x16, #%c[tls_cache]\n"
++	"	ldar	x0, [x16]\n"
++	"	cmp	x0, x1\n"
++	"	b.ne	30f\n"
++	"	ldr	x0, [x16, #8]\n"
++	"	b	2b\n"
++	"30:\n"
+ 	"	stp	x2, x8, [sp, #-16]!\n"
+ 	"	mov	x8, #%c[nr_gettid]\n"
+ 	"	svc	#0\n"
+@@ -346,7 +362,9 @@ stub_fast_entry_holder(void)
+ 	  [thr_live] "i" (offsetof(struct stub_data, thr_live)),
+ 	  [thr_top] "i" (offsetof(struct stub_data, thr_top)),
+ 	  [self_tid] "i" (offsetof(struct stub_data, self_tid)),
+-	  [thr_size_4k] "i" (STUB_DATA_PAGES * UM_KERN_PAGE_SIZE / 4096)
++	  [thr_size_4k] "i" (STUB_DATA_PAGES * UM_KERN_PAGE_SIZE / 4096),
++	  [tls_bits] "i" (STUB_TLS_CACHE_BITS),
++	  [tls_cache] "i" (offsetof(struct stub_data, tls_cache))
+ 	);
+ }
+ 
+diff --git a/arch/um/include/asm/mmu.h b/arch/um/include/asm/mmu.h
+index bff27927c..2d002cbba 100644
+--- a/arch/um/include/asm/mmu.h
++++ b/arch/um/include/asm/mmu.h
+@@ -74,6 +74,12 @@ typedef struct mm_context {
+ 	 * on the first such clone; freed with the stub. See mmu.c.
+ 	 */
+ 	struct um_stub_threads *threads;
++	/*
++	 * True if a non-vfork CLONE_VM thread fell back to the main host stub
++	 * (e.g. stub_threads=0 or slots exhausted), so the main stub's frame
++	 * is shared across multiple tasks.
++	 */
++	bool main_stub_shared;
+ } mm_context_t;
+ 
+ /* One more host thread of a stub, for one guest thread (mm_context.threads) */
+@@ -88,6 +94,8 @@ struct mm_struct;
+ struct task_struct;
+ void um_thread_attach(struct task_struct *p, unsigned long clone_flags);
+ void um_stub_threads_init(unsigned long stub, unsigned long task);
++void um_tls_cache_sync(struct mm_struct *mm, struct mm_id *id,
++		       unsigned long tls);
+ /* The stub host thread @mm's sync and ops go through from this task */
+ struct mm_id *um_mm_id(struct mm_struct *mm);
+ 
+diff --git a/arch/um/include/shared/skas/mm_id.h b/arch/um/include/shared/skas/mm_id.h
+index 9b884aa05..f46b2fb37 100644
+--- a/arch/um/include/shared/skas/mm_id.h
++++ b/arch/um/include/shared/skas/mm_id.h
+@@ -32,6 +32,13 @@ struct mm_id {
+ 	 */
+ 	int tid;
+ 	int secondary;
++	/*
++	 * Stub-space VA of this id's struct stub_data (STUB_DATA for the main
++	 * thread, um_thr_addr(slot) for a secondary host thread), and the
++	 * TPIDR_EL0 value last published in the main stub's tls_cache[].
++	 */
++	unsigned long stub_va;
++	unsigned long cached_tls;
+ 	/*
+ 	 * The stub stopped answering as it should: it is no longer driven,
+ 	 * and the task that uses it is on its way out (__wait_stub_done_seccomp).
+diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
+index 3738ae863..8de37078d 100644
+--- a/arch/um/include/shared/skas/stub-data.h
++++ b/arch/um/include/shared/skas/stub-data.h
+@@ -161,6 +161,14 @@ struct stub_syscall {
+ #define STUB_PHYSMEM_FD		3
+ #define STUB_FD_PHYSMEM		(-1)
+ 
++#define STUB_TLS_CACHE_BITS	6
++#define STUB_TLS_CACHE_SIZE	(1 << STUB_TLS_CACHE_BITS)
++
++struct stub_tls_entry {
++	unsigned long tls;	/* expected TPIDR_EL0; 0 = empty/invalid */
++	unsigned long data;	/* stub-space VA of thread's struct stub_data */
++};
++
+ struct stub_data {
+ 	long err;
+ 
+@@ -207,13 +215,20 @@ struct stub_data {
+ 	unsigned char futex_pad[STUB_FUTEX_ALIGN - sizeof(unsigned int)];
+ 
+ 	/*
+-	 * 256 leaves enough room for the fields around the array: 128 bytes
+-	 * above, the rest below. The static_assert on sizeof(struct stub_data)
+-	 * in mmu.c catches this reserve becoming too small on any page size
+-	 * or subarch, because the tail would then push the page-aligned
+-	 * sigstack into an extra page.
++	 * Multithreaded fast-path lookup (arm64): maps guest TPIDR_EL0 to this
++	 * host thread's struct stub_data VA without a host gettid() syscall.
++	 * Populated only in the main thread's stub_data; written on TLS change
++	 * or thread exit, read lock-free with acquire ordering in stub_fast_entry.
++	 */
++	struct stub_tls_entry tls_cache[STUB_TLS_CACHE_SIZE] __aligned(16);
++
++	/*
++	 * Reserve enough room for the fields around the array. The static_assert
++	 * on sizeof(struct stub_data) in mmu.c catches this reserve becoming too
++	 * small on any page size or subarch, because the tail would then push
++	 * the page-aligned sigstack into an extra page.
+ 	 */
+-	struct stub_syscall syscall_data[(UM_KERN_PAGE_SIZE - 256) / sizeof(struct stub_syscall)] __aligned(16);
++	struct stub_syscall syscall_data[(UM_KERN_PAGE_SIZE - 256 - sizeof(struct stub_tls_entry) * STUB_TLS_CACHE_SIZE) / sizeof(struct stub_syscall)] __aligned(16);
+ 
+ 	/* data shared with signal handler (only used in seccomp mode) */
+ 	short restart_wait;
+diff --git a/arch/um/kernel/skas/mmu.c b/arch/um/kernel/skas/mmu.c
+index 9c566caf7..9fb95e047 100644
+--- a/arch/um/kernel/skas/mmu.c
++++ b/arch/um/kernel/skas/mmu.c
+@@ -103,6 +103,8 @@ static struct um_stub_thread *um_thread_new(int slot)
+ 	t->slot = slot;
+ 	t->id.secondary = 1;
+ 	t->id.pid = -1;
++	t->id.stub_va = um_thr_addr(slot);
++	t->id.cached_tls = 0;
+ 
+ 	enter_turnstile(cur);
+ 	err = stub_thread_new(cur, &t->id, um_thr_addr(slot));
+@@ -131,15 +133,19 @@ void um_thread_attach(struct task_struct *p, unsigned long clone_flags)
+ 		p->thread.stub_id = current->thread.stub_id;
+ 		return;
+ 	}
+-	if (!um_threads_on || !using_seccomp || !um_thr_slots)
++	if (!um_threads_on || !using_seccomp || !um_thr_slots) {
++		WRITE_ONCE(mm->context.main_stub_shared, true);
+ 		return;
++	}
+ 
+ 	ts = READ_ONCE(mm->context.threads);
+ 	if (!ts) {
+ 		struct um_stub_threads *new = kzalloc(sizeof(*new), GFP_KERNEL);
+ 
+-		if (!new)
++		if (!new) {
++			WRITE_ONCE(mm->context.main_stub_shared, true);
+ 			return;
++		}
+ 		mutex_init(&new->lock);
+ 		ts = cmpxchg(&mm->context.threads, NULL, new);
+ 		if (ts)
+@@ -178,22 +184,109 @@ void um_thread_attach(struct task_struct *p, unsigned long clone_flags)
+ 		/* before @p can run: see thr_live in struct stub_data */
+ 		atomic_inc((atomic_t *)&((struct stub_data *)
+ 					 mm->context.id.stack)->thr_live);
++	} else {
++		WRITE_ONCE(mm->context.main_stub_shared, true);
+ 	}
+ 	mutex_unlock(&ts->lock);
+ 
+ 	p->thread.stub_id = t ? &t->id : NULL;
+ }
+ 
++static inline unsigned int stub_tls_hash(unsigned long tls)
++{
++	return ((tls ^ (tls >> 12)) >> 6) & (STUB_TLS_CACHE_SIZE - 1);
++}
++
++static void um_tls_cache_set_locked(struct mm_struct *mm,
++				    struct um_stub_threads *ts,
++				    struct mm_id *id, unsigned long tls)
++{
++	struct stub_data *d0 = (void *)mm->context.id.stack;
++	unsigned long old = id->cached_tls;
++	unsigned int i, n = ts->n;
++
++	if (old) {
++		unsigned int oh = stub_tls_hash(old);
++
++		if (READ_ONCE(d0->tls_cache[oh].tls) == old)
++			WRITE_ONCE(d0->tls_cache[oh].tls, 0);
++	}
++	id->cached_tls = tls;
++	if (!tls || !id->stub_va)
++		return;
++
++	{
++		unsigned int h = stub_tls_hash(tls);
++		bool clash = false;
++
++		if (id != &mm->context.id && mm->context.id.cached_tls) {
++			unsigned long mt = mm->context.id.cached_tls;
++
++			if (mt == tls || stub_tls_hash(mt) == h)
++				clash = true;
++		}
++		for (i = 0; i < n && !clash; i++) {
++			struct um_stub_thread *t = ts->t[i];
++
++			if (&t->id == id || !READ_ONCE(t->owner))
++				continue;
++			if (t->id.cached_tls &&
++			    (t->id.cached_tls == tls ||
++			     stub_tls_hash(t->id.cached_tls) == h))
++				clash = true;
++		}
++		if (clash) {
++			WRITE_ONCE(d0->tls_cache[h].tls, 0);
++			return;
++		}
++		WRITE_ONCE(d0->tls_cache[h].tls, 0);
++		smp_wmb();
++		WRITE_ONCE(d0->tls_cache[h].data, id->stub_va);
++		smp_store_release(&d0->tls_cache[h].tls, tls);
++	}
++}
++
++void um_tls_cache_sync(struct mm_struct *mm, struct mm_id *id,
++		       unsigned long tls)
++{
++	struct um_stub_threads *ts = READ_ONCE(mm->context.threads);
++
++	if (!ts)
++		return;
++	mutex_lock(&ts->lock);
++	um_tls_cache_set_locked(mm, ts, id, tls);
++	mutex_unlock(&ts->lock);
++}
++
+ void um_deactivate_mm(struct task_struct *tsk, struct mm_struct *mm)
+ {
+ 	struct mm_id *id = tsk->thread.stub_id;
+ 	struct um_stub_thread *t;
++	struct um_stub_threads *ts;
+ 
++#ifdef UM_FP_LAZY
++	um_fp_sync(&task_pt_regs(tsk)->regs);
++#endif
+ 	tsk->thread.stub_id = NULL;
+-	if (!id || !id->secondary)
++	if (!id || !id->secondary) {
++		if (mm && mm->context.id.cached_tls) {
++			ts = READ_ONCE(mm->context.threads);
++			if (ts) {
++				mutex_lock(&ts->lock);
++				um_tls_cache_set_locked(mm, ts, &mm->context.id, 0);
++				mutex_unlock(&ts->lock);
++			}
++		}
+ 		return;
++	}
+ 	t = container_of(id, struct um_stub_thread, id);
+ 	if (READ_ONCE(t->owner) == tsk) {
++		ts = READ_ONCE(mm->context.threads);
++		if (ts) {
++			mutex_lock(&ts->lock);
++			um_tls_cache_set_locked(mm, ts, id, 0);
++			mutex_unlock(&ts->lock);
++		}
+ 		atomic_dec((atomic_t *)&((struct stub_data *)
+ 					 mm->context.id.stack)->thr_live);
+ 		smp_store_release(&t->owner, NULL);
+@@ -374,9 +467,12 @@ int init_new_context(struct task_struct *task, struct mm_struct *mm)
+ 	new_id->cloned = 0;
+ 	new_id->tid = 0;
+ 	new_id->secondary = 0;
++	new_id->stub_va = STUB_DATA;
++	new_id->cached_tls = 0;
+ 	new_id->failed = 0;
+ 	/* dup_mm() copied the parent's */
+ 	mm->context.threads = NULL;
++	mm->context.main_stub_shared = false;
+ 	mm->context.sync_all = false;
+ 	mm->context.exec_pending = false;
+ 	/* A user process forking: @task is the child, not yet running */
+-- 
+2.53.0
+
+
+From b4dbf31483bfaa20d94c4bef86cad108bab2d660 Mon Sep 17 00:00:00 2001
+From: build <build@reterminal>
+Date: Wed, 2 Dec 2026 03:46:30 +0000
+Subject: [PATCH 42/43] um/arm64: fastpath: skip FPSIMD save/restore in stub
+ via on-demand STUB_SYSCALL_SAVE_FP
+
+---
+ arch/arm64/um/fastpath.c                    | 12 +--
+ arch/arm64/um/os-Linux/mcontext.c           | 18 +++-
+ arch/arm64/um/ptrace.c                      |  6 ++
+ arch/arm64/um/shared/sysdep/ptrace.h        |  1 +
+ arch/arm64/um/shared/sysdep/stub-fastpath.h | 97 ++++++++++++++++-----
+ arch/um/include/shared/skas/stub-data.h     | 14 ++-
+ arch/um/kernel/skas/Makefile                |  3 +
+ arch/um/kernel/skas/stub.c                  | 67 ++++++++------
+ arch/um/os-Linux/skas/mem.c                 | 33 +++++++
+ 9 files changed, 198 insertions(+), 53 deletions(-)
+
+diff --git a/arch/arm64/um/fastpath.c b/arch/arm64/um/fastpath.c
+index bab03fb7d..463096f64 100644
+--- a/arch/arm64/um/fastpath.c
++++ b/arch/arm64/um/fastpath.c
+@@ -256,11 +256,13 @@ void um_fastpath_resume(void)
+ 	if (!mm)
+ 		return;
+ 	id = current_mm_id();
+-	d0 = (struct stub_data *)mm->context.id.stack;
+-	if (READ_ONCE(d0->thr_live)) {
+-		tls = current_pt_regs()->regs.gp[HOST_TLS];
+-		if (tls != id->cached_tls)
+-			um_tls_cache_sync(mm, id, tls);
++	if (READ_ONCE(mm->context.threads)) {
++		d0 = (struct stub_data *)mm->context.id.stack;
++		if (READ_ONCE(d0->thr_live)) {
++			tls = current_pt_regs()->regs.gp[HOST_TLS];
++			if (tls != id->cached_tls)
++				um_tls_cache_sync(mm, id, tls);
++		}
+ 	}
+ 	d = (struct stub_data *)id->stack;
+ 	if (!d->fast_busy)
+diff --git a/arch/arm64/um/os-Linux/mcontext.c b/arch/arm64/um/os-Linux/mcontext.c
+index c12008527..cc88d844b 100644
+--- a/arch/arm64/um/os-Linux/mcontext.c
++++ b/arch/arm64/um/os-Linux/mcontext.c
+@@ -117,6 +117,9 @@ struct um_fpsimd_context {
+ };
+ 
+ extern int um_fp_lazy_ok(void);
++extern struct mm_id *um_fp_current_mm_id(void);
++extern void stub_save_fp(struct mm_id *mm_idp);
++extern void stub_save_fp_locked(struct mm_id *mm_idp);
+ extern unsigned long um_fp_lazy_moves;
+ 
+ static void fp_from_ctx(struct uml_pt_regs *regs, struct um_fpsimd_context *fp)
+@@ -137,8 +140,12 @@ static void fp_from_ctx(struct uml_pt_regs *regs, struct um_fpsimd_context *fp)
+ void um_fp_fetch(struct uml_pt_regs *regs)
+ {
+ 	struct um_fpsimd_context *fp = regs->fp_src;
++	struct mm_id *mm_id = regs->fp_mm_id;
+ 
++	if (mm_id)
++		stub_save_fp(mm_id);
+ 	regs->fp_src = NULL;
++	regs->fp_mm_id = NULL;
+ 	fp_from_ctx(regs, fp);
+ }
+ 
+@@ -194,10 +201,14 @@ int get_stub_state(struct uml_pt_regs *regs, struct stub_data *data,
+ 
+ 	if (!fp_size_out && um_fp_lazy_ok()) {
+ 		regs->fp_src = fp;
++		regs->fp_mm_id = um_fp_current_mm_id();
+ 		return 0;
+ 	}
+ 
++	if (data->fast_fp_unsaved)
++		stub_save_fp_locked(um_fp_current_mm_id());
+ 	regs->fp_src = NULL;
++	regs->fp_mm_id = NULL;
+ 	fp_from_ctx(regs, fp);
+ 	return 0;
+ }
+@@ -230,7 +241,11 @@ int set_stub_state(struct uml_pt_regs *regs, struct stub_data *data,
+ 	if (regs->fp_src) {
+ 		/* The frame moved under a lazy task; not expected. */
+ 		um_fp_lazy_moves++;
+-		um_fp_fetch(regs);
++		if (regs->fp_mm_id)
++			stub_save_fp_locked(regs->fp_mm_id);
++		fp_from_ctx(regs, regs->fp_src);
++		regs->fp_src = NULL;
++		regs->fp_mm_id = NULL;
+ 	}
+ 
+ 	memcpy(fp->vregs, regs->fp, sizeof(fp->vregs));
+@@ -239,6 +254,7 @@ int set_stub_state(struct uml_pt_regs *regs, struct stub_data *data,
+ 	memcpy(&fp->fpcr,
+ 	       (unsigned char *)regs->fp + sizeof(fp->vregs) + sizeof(fp->fpsr),
+ 	       sizeof(fp->fpcr));
++	data->fast_fp_unsaved = 0;
+ 
+ 	/*
+ 	 * Guest TLS. x86-64 has to hand FS_BASE/GS_BASE to the stub because they
+diff --git a/arch/arm64/um/ptrace.c b/arch/arm64/um/ptrace.c
+index a27fd5f7e..6526045ec 100644
+--- a/arch/arm64/um/ptrace.c
++++ b/arch/arm64/um/ptrace.c
+@@ -158,6 +158,12 @@ int um_fp_lazy_ok(void)
+ 	return !READ_ONCE(mm->context.main_stub_shared);
+ }
+ 
++struct mm_id *um_fp_current_mm_id(void);
++struct mm_id *um_fp_current_mm_id(void)
++{
++	return current_mm_id();
++}
++
+ static int fpregs_get(struct task_struct *target,
+ 		      const struct user_regset *regset,
+ 		      struct membuf to)
+diff --git a/arch/arm64/um/shared/sysdep/ptrace.h b/arch/arm64/um/shared/sysdep/ptrace.h
+index b93d9c42d..592687f76 100644
+--- a/arch/arm64/um/shared/sysdep/ptrace.h
++++ b/arch/arm64/um/shared/sysdep/ptrace.h
+@@ -131,6 +131,7 @@ struct uml_pt_regs {
+ 	 * See get_stub_state(); um_fp_sync() before using fp[].
+ 	 */
+ 	void *fp_src;
++	void *fp_mm_id;
+ 
+ 	/* Dynamically sized FP registers (FPSIMD, or FPSIMD+SVE) */
+ 	unsigned long fp[];
+diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
+index ea0f43b4a..3c2e0c46a 100644
+--- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
++++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
+@@ -96,6 +96,46 @@ _Static_assert(offsetof(struct stub_data, tls_cache) < 4096,
+ int stub_fast_syscall(struct stub_fast_frame *f);
+ void stub_fast_entry_holder(void);
+ 
++static __always_inline void stub_save_fpsimd(void *fp)
++{
++	unsigned long fpsr, fpcr;
++
++	__asm__ volatile (
++		".arch_extension fp\n\t"
++		"mrs	%0, fpsr\n\t"
++		"mrs	%1, fpcr\n\t"
++		"stp	%w0, %w1, [%2, #8]\n\t"
++		"stp	q0, q1, [%2, #16]\n\t"
++		"stp	q2, q3, [%2, #48]\n\t"
++		"stp	q4, q5, [%2, #80]\n\t"
++		"stp	q6, q7, [%2, #112]\n\t"
++		"stp	q8, q9, [%2, #144]\n\t"
++		"stp	q10, q11, [%2, #176]\n\t"
++		"stp	q12, q13, [%2, #208]\n\t"
++		"stp	q14, q15, [%2, #240]\n\t"
++		"stp	q16, q17, [%2, #272]\n\t"
++		"stp	q18, q19, [%2, #304]\n\t"
++		"stp	q20, q21, [%2, #336]\n\t"
++		"stp	q22, q23, [%2, #368]\n\t"
++		"stp	q24, q25, [%2, #400]\n\t"
++		"stp	q26, q27, [%2, #432]\n\t"
++		"stp	q28, q29, [%2, #464]\n\t"
++		"stp	q30, q31, [%2, #496]\n"
++		: "=&r" (fpsr), "=&r" (fpcr)
++		: "r" (fp)
++		: "memory");
++}
++
++static void __section(".__syscall_stub") stub_fast_save_fp(struct stub_data *d)
++{
++	if (d->fast_fp_unsaved) {
++		struct stub_fast_frame *f =
++			(void *)((unsigned long)d + STUB_FAST_FRAME_OFF);
++		stub_save_fpsimd(f->uc.uc_mcontext.__reserved);
++		STUB_W(d->fast_fp_unsaved, 0);
++	}
++}
++
+ /*
+  * Returns 0 to resume through the slot epilogue, 1 to rt_sigreturn on @f.
+  * Called by stub_fast_entry on sigstack[], with every guest register saved.
+@@ -122,6 +162,7 @@ stub_fast_syscall(struct stub_fast_frame *f)
+ 	STUB_W(f->info.si_call_addr, (void *)mc->pc);
+ 	STUB_W(f->info.si_syscall, (int)mc->regs[8]);
+ 	STUB_W(f->info.si_arch, STUB_AUDIT_ARCH_AARCH64);
++	STUB_W(d->fast_fp_unsaved, 1);
+ 
+ 	stub_handoff(d, SIGSYS, &f->info, &f->uc);
+ 
+@@ -173,6 +214,7 @@ void __section(".__syscall_stub") __used __attribute__((naked))
+ stub_fast_entry_holder(void)
+ {
+ 	__asm__ volatile (
++	".arch_extension fp\n"
+ 	".globl stub_fast_entry\n"
+ 	".type stub_fast_entry, %%function\n"
+ 	"stub_fast_entry:\n"
+@@ -219,26 +261,6 @@ stub_fast_entry_holder(void)
+ 	"	add	x4, x1, x4\n"
+ 	"	stp	x17, x3, [x4]\n"		/* slot, ret_pc */
+ 	"	str	x2, [x4, #16]\n"		/* orig_sp */
+-	"	add	x16, x1, #%c[fpsimd]\n"
+-	"	mrs	x2, fpsr\n"
+-	"	mrs	x3, fpcr\n"
+-	"	stp	w2, w3, [x16, #8]\n"
+-	"	stp	q0, q1, [x16, #16]\n"
+-	"	stp	q2, q3, [x16, #48]\n"
+-	"	stp	q4, q5, [x16, #80]\n"
+-	"	stp	q6, q7, [x16, #112]\n"
+-	"	stp	q8, q9, [x16, #144]\n"
+-	"	stp	q10, q11, [x16, #176]\n"
+-	"	stp	q12, q13, [x16, #208]\n"
+-	"	stp	q14, q15, [x16, #240]\n"
+-	"	stp	q16, q17, [x16, #272]\n"
+-	"	stp	q18, q19, [x16, #304]\n"
+-	"	stp	q20, q21, [x16, #336]\n"
+-	"	stp	q22, q23, [x16, #368]\n"
+-	"	stp	q24, q25, [x16, #400]\n"
+-	"	stp	q26, q27, [x16, #432]\n"
+-	"	stp	q28, q29, [x16, #464]\n"
+-	"	stp	q30, q31, [x16, #496]\n"
+ 	"	mov	sp, x1\n"
+ 	"	mov	x0, x1\n"
+ 	/* x19 is saved in the frame and callee-saved: keep the frame there */
+@@ -246,6 +268,11 @@ stub_fast_entry_holder(void)
+ 	"	bl	stub_fast_syscall\n"
+ 	"	mov	x16, x19\n"			/* x16 = frame */
+ 	"	cbnz	w0, 1f\n"
++	"	mov	x17, #%c[frame]\n"
++	"	sub	x17, x16, x17\n"		/* x17 = data pages */
++	"	ldr	w0, [x17, #%c[fp_unsaved]]\n"
++	"	str	wzr, [x17, #%c[fp_unsaved]]\n"
++	"	cbnz	w0, 8f\n"
+ 	"	add	x17, x16, #%c[fpsimd]\n"
+ 	"	ldp	w0, w1, [x17, #8]\n"
+ 	"	msr	fpsr, x0\n"
+@@ -266,6 +293,7 @@ stub_fast_entry_holder(void)
+ 	"	ldp	q26, q27, [x17, #432]\n"
+ 	"	ldp	q28, q29, [x17, #464]\n"
+ 	"	ldp	q30, q31, [x17, #496]\n"
++	"8:\n"
+ 	"	add	x17, x16, #%c[regs]\n"
+ 	"	ldr	x0, [x17, #264]\n"
+ 	"	msr	nzcv, x0\n"
+@@ -295,6 +323,32 @@ stub_fast_entry_holder(void)
+ 	"	str	wzr, [x17, #%c[busy]]\n"
+ 	"	br	x16\n"
+ 	"1:\n"
++	"	mov	x17, #%c[frame]\n"
++	"	sub	x17, x16, x17\n"		/* x17 = data pages */
++	"	ldr	w0, [x17, #%c[fp_unsaved]]\n"
++	"	str	wzr, [x17, #%c[fp_unsaved]]\n"
++	"	cbz	w0, 9f\n"
++	"	add	x17, x16, #%c[fpsimd]\n"
++	"	mrs	x0, fpsr\n"
++	"	mrs	x1, fpcr\n"
++	"	stp	w0, w1, [x17, #8]\n"
++	"	stp	q0, q1, [x17, #16]\n"
++	"	stp	q2, q3, [x17, #48]\n"
++	"	stp	q4, q5, [x17, #80]\n"
++	"	stp	q6, q7, [x17, #112]\n"
++	"	stp	q8, q9, [x17, #144]\n"
++	"	stp	q10, q11, [x17, #176]\n"
++	"	stp	q12, q13, [x17, #208]\n"
++	"	stp	q14, q15, [x17, #240]\n"
++	"	stp	q16, q17, [x17, #272]\n"
++	"	stp	q18, q19, [x17, #304]\n"
++	"	stp	q20, q21, [x17, #336]\n"
++	"	stp	q22, q23, [x17, #368]\n"
++	"	stp	q24, q25, [x17, #400]\n"
++	"	stp	q26, q27, [x17, #432]\n"
++	"	stp	q28, q29, [x17, #464]\n"
++	"	stp	q30, q31, [x17, #496]\n"
++	"9:\n"
+ 	"	mov	sp, x16\n"
+ 	"	mov	x8, #%c[nr_sigreturn]\n"
+ 	"	svc	#0\n"
+@@ -364,7 +418,8 @@ stub_fast_entry_holder(void)
+ 	  [self_tid] "i" (offsetof(struct stub_data, self_tid)),
+ 	  [thr_size_4k] "i" (STUB_DATA_PAGES * UM_KERN_PAGE_SIZE / 4096),
+ 	  [tls_bits] "i" (STUB_TLS_CACHE_BITS),
+-	  [tls_cache] "i" (offsetof(struct stub_data, tls_cache))
++	  [tls_cache] "i" (offsetof(struct stub_data, tls_cache)),
++	  [fp_unsaved] "i" (offsetof(struct stub_data, fast_fp_unsaved))
+ 	);
+ }
+ 
+diff --git a/arch/um/include/shared/skas/stub-data.h b/arch/um/include/shared/skas/stub-data.h
+index 8de37078d..3bd81c039 100644
+--- a/arch/um/include/shared/skas/stub-data.h
++++ b/arch/um/include/shared/skas/stub-data.h
+@@ -137,6 +137,11 @@ enum stub_syscall_type {
+ 	 * reports in with a SIGTRAP on its own data pages.
+ 	 */
+ 	STUB_SYSCALL_THREAD,
++	/*
++	 * Dump live FPSIMD registers (fpsr, fpcr, q0..q31) into the current
++	 * fast-path frame when the kernel needs to inspect or copy them.
++	 */
++	STUB_SYSCALL_SAVE_FP,
+ };
+ 
+ struct stub_syscall {
+@@ -196,6 +201,13 @@ struct stub_data {
+ 	 * and let the guest take the fault.
+ 	 */
+ 	int fast_slow;
++	/*
++	 * Set by the stub while fast_busy is 1 and the guest's live FPSIMD
++	 * registers were left in CPU registers rather than copied into the
++	 * fake sigframe (stub.o is built with -mgeneral-regs-only). Cleared
++	 * when saved via STUB_SYSCALL_SAVE_FP or overwritten by set_stub_state.
++	 */
++	int fast_fp_unsaved;
+ 
+ 	/* UMSTAT: stub-side timestamps (stub_cycles) */
+ 	unsigned long ts_sig, ts_sc0, ts_sc1, sc_n;
+@@ -228,7 +240,7 @@ struct stub_data {
+ 	 * small on any page size or subarch, because the tail would then push
+ 	 * the page-aligned sigstack into an extra page.
+ 	 */
+-	struct stub_syscall syscall_data[(UM_KERN_PAGE_SIZE - 256 - sizeof(struct stub_tls_entry) * STUB_TLS_CACHE_SIZE) / sizeof(struct stub_syscall)] __aligned(16);
++	struct stub_syscall syscall_data[(UM_KERN_PAGE_SIZE - 320 - sizeof(struct stub_tls_entry) * STUB_TLS_CACHE_SIZE) / sizeof(struct stub_syscall)] __aligned(16);
+ 
+ 	/* data shared with signal handler (only used in seccomp mode) */
+ 	short restart_wait;
+diff --git a/arch/um/kernel/skas/Makefile b/arch/um/kernel/skas/Makefile
+index dd7063609..35042e9e5 100644
+--- a/arch/um/kernel/skas/Makefile
++++ b/arch/um/kernel/skas/Makefile
+@@ -53,6 +53,9 @@ CFLAGS_stub.o := $(CFLAGS_NO_HARDENING)
+ # The stub is one page of code mapped on its own: a switch must not turn into
+ # a jump table in .rodata, which is not there.
+ CFLAGS_stub.o += -fno-jump-tables
++ifdef CONFIG_UML_ARM64
++CFLAGS_stub.o += -mgeneral-regs-only -ftrivial-auto-var-init=uninitialized
++endif
+ CFLAGS_stub_exe.o := $(CFLAGS_NO_HARDENING)
+ 
+ # Clang will call memset() from __builtin_alloca() when stack variable
+diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
+index dc128b94c..14a148e0d 100644
+--- a/arch/um/kernel/skas/stub.c
++++ b/arch/um/kernel/skas/stub.c
+@@ -16,6 +16,10 @@
+ #define stub_data_from_sp() get_stub_data()
+ #endif
+ 
++#ifdef UM_STUB_FASTPATH
++static void __section(".__syscall_stub") stub_fast_save_fp(struct stub_data *d);
++#endif
++
+ /*
+  * Known security issues
+  *
+@@ -140,6 +144,11 @@ static __always_inline int syscall_handler(struct stub_data *d,
+ 				return -1;
+ 			}
+ 			break;
++#ifdef UM_STUB_FASTPATH
++		case STUB_SYSCALL_SAVE_FP:
++			stub_fast_save_fp(d);
++			break;
++#endif
+ 		default:
+ 			d->err = -95; /* EOPNOTSUPP */
+ 			d->syscall_data_len = i;
+@@ -169,25 +178,7 @@ stub_syscall_handler(void)
+ static __always_inline void
+ stub_handoff(struct stub_data *d, int sig, siginfo_t *info, void *p)
+ {
+-	char rcv_data;
+-	union {
+-		char data[CMSG_SPACE(sizeof(int) * STUB_MAX_FDS)];
+-		struct cmsghdr align;
+-	} ctrl = {};
+-	struct iovec iov = {
+-		.iov_base = &rcv_data,
+-		.iov_len = 1,
+-	};
+-	struct msghdr msghdr = {
+-		.msg_iov = &iov,
+-		.msg_iovlen = 1,
+-		.msg_control = &ctrl,
+-		.msg_controllen = sizeof(ctrl),
+-	};
+ 	ucontext_t *uc = p;
+-	struct cmsghdr *fd_msg;
+-	int *fd_map;
+-	int num_fds;
+ 	unsigned long budget;
+ 	unsigned int futex_val;
+ 	long res;
+@@ -276,6 +267,27 @@ stub_handoff(struct stub_data *d, int sig, siginfo_t *info, void *p)
+ 		if (d->stat_on)
+ 			d->ts_sc1 = stub_cycles();
+ 	} else if (d->syscall_data_len) {
++		char rcv_data;
++		union {
++			char data[CMSG_SPACE(sizeof(int) * STUB_MAX_FDS)];
++			struct cmsghdr align;
++		} ctrl;
++		struct iovec iov;
++		struct msghdr msghdr;
++		struct cmsghdr *fd_msg;
++		int *fd_map;
++		int num_fds;
++
++		*(void * volatile *)&iov.iov_base = &rcv_data;
++		*(volatile size_t *)&iov.iov_len = 1;
++		*(void * volatile *)&msghdr.msg_name = NULL;
++		*(volatile socklen_t *)&msghdr.msg_namelen = 0;
++		*(struct iovec * volatile *)&msghdr.msg_iov = &iov;
++		*(volatile size_t *)&msghdr.msg_iovlen = 1;
++		*(void * volatile *)&msghdr.msg_control = &ctrl;
++		*(volatile size_t *)&msghdr.msg_controllen = sizeof(ctrl);
++		*(volatile int *)&msghdr.msg_flags = 0;
++
+ 		/* Read passed FDs (if any) */
+ 		do {
+ 			res = stub_syscall3(__NR_recvmsg, d->sock_fd,
+@@ -364,19 +376,24 @@ void __section(".__syscall_stub")
+ stub_spare_wait(void)
+ {
+ 	struct stub_init_data init;
+-	struct iovec iov = { .iov_base = &init, .iov_len = sizeof(init) };
++	struct iovec iov;
+ 	union {
+ 		char buf[CMSG_SPACE(sizeof(int))];
+ 		struct cmsghdr align;
+ 	} ctrl;
+-	struct msghdr mh = {
+-		.msg_iov = &iov,
+-		.msg_iovlen = 1,
+-		.msg_control = &ctrl,
+-		.msg_controllen = sizeof(ctrl),
+-	};
++	struct msghdr mh;
+ 	long res;
+ 
++	*(void * volatile *)&iov.iov_base = &init;
++	*(volatile size_t *)&iov.iov_len = sizeof(init);
++	*(void * volatile *)&mh.msg_name = NULL;
++	*(volatile socklen_t *)&mh.msg_namelen = 0;
++	*(struct iovec * volatile *)&mh.msg_iov = &iov;
++	*(volatile size_t *)&mh.msg_iovlen = 1;
++	*(void * volatile *)&mh.msg_control = &ctrl;
++	*(volatile size_t *)&mh.msg_controllen = sizeof(ctrl);
++	*(volatile int *)&mh.msg_flags = 0;
++
+ 	do {
+ 		res = stub_syscall3(__NR_recvmsg, 4, (unsigned long)&mh, 0);
+ 	} while (res == -EINTR);
+diff --git a/arch/um/os-Linux/skas/mem.c b/arch/um/os-Linux/skas/mem.c
+index ee45c5ec1..7290d4d75 100644
+--- a/arch/um/os-Linux/skas/mem.c
++++ b/arch/um/os-Linux/skas/mem.c
+@@ -443,6 +443,39 @@ long stub_host_ioctl(struct mm_id *mm_idp, int fd, unsigned long cmd,
+ 	return ret;
+ }
+ 
++void stub_save_fp_locked(struct mm_id *mm_idp)
++{
++	struct stub_data *d;
++	struct stub_syscall *sc;
++
++	if (!mm_idp || !using_seccomp || mm_idp->failed || mm_idp->pid < 0)
++		return;
++	d = (void *)mm_idp->stack;
++	if (!d || !d->fast_fp_unsaved)
++		return;
++	if (mm_idp->syscall_data_len > 0)
++		do_syscall_stub(mm_idp);
++	if (mm_idp->syscall_data_len < 0)
++		return;
++	sc = syscall_stub_alloc(mm_idp);
++	sc->syscall = STUB_SYSCALL_SAVE_FP;
++	do_syscall_stub(mm_idp);
++}
++
++void stub_save_fp(struct mm_id *mm_idp)
++{
++	struct stub_data *d;
++
++	if (!mm_idp || !using_seccomp || mm_idp->failed || mm_idp->pid < 0)
++		return;
++	d = (void *)mm_idp->stack;
++	if (!d || !d->fast_fp_unsaved)
++		return;
++	enter_turnstile(mm_idp);
++	stub_save_fp_locked(mm_idp);
++	exit_turnstile(mm_idp);
++}
++
+ /* stub_clone_async=0: fork waits for the cloned stub to report in */
+ int stub_clone_async = 1;
+ 
+-- 
+2.53.0
+
+
+From acf3adcb795685016a8dcba8a13b93107d8fe444 Mon Sep 17 00:00:00 2001
+From: build <build@reterminal>
+Date: Wed, 2 Dec 2026 03:48:31 +0000
+Subject: [PATCH 43/43] um/arm64: support 4K guest pages with 16K stub code and
+ 32K stub data
+
+---
+ arch/arm64/um/shared/sysdep/stub-fastpath.h |  4 ++--
+ arch/um/include/shared/as-layout.h          | 19 ++++++++++++-------
+ arch/um/kernel/dyn.lds.S                    | 12 ++++++++++++
+ arch/um/kernel/physmem.c                    |  2 +-
+ arch/um/kernel/skas/stub.c                  |  4 ++--
+ arch/um/kernel/skas/stub_exe.c              | 12 ++++++------
+ arch/um/kernel/um_arch.c                    |  4 ++--
+ arch/um/kernel/uml.lds.S                    |  7 +++++++
+ 8 files changed, 44 insertions(+), 20 deletions(-)
+
+diff --git a/arch/arm64/um/shared/sysdep/stub-fastpath.h b/arch/arm64/um/shared/sysdep/stub-fastpath.h
+index 3c2e0c46a..a54551dee 100644
+--- a/arch/arm64/um/shared/sysdep/stub-fastpath.h
++++ b/arch/arm64/um/shared/sysdep/stub-fastpath.h
+@@ -403,8 +403,8 @@ stub_fast_entry_holder(void)
+ 	"	brk	#0x5b\n"
+ 	".size stub_fast_entry, . - stub_fast_entry\n"
+ 	:
+-	: [pgmask] "i" (-(long)UM_KERN_PAGE_SIZE),
+-	  [pgsz] "i" (UM_KERN_PAGE_SIZE),
++	: [pgmask] "i" (-(long)STUB_CODE_SIZE),
++	  [pgsz] "i" (STUB_CODE_SIZE),
+ 	  [busy] "i" (offsetof(struct stub_data, fast_busy)),
+ 	  [frame] "i" (STUB_FAST_FRAME_OFF),
+ 	  [regs] "i" (STUB_FP_REGS_OFF),
+diff --git a/arch/um/include/shared/as-layout.h b/arch/um/include/shared/as-layout.h
+index fcc3c3391..3fce467e9 100644
+--- a/arch/um/include/shared/as-layout.h
++++ b/arch/um/include/shared/as-layout.h
+@@ -20,9 +20,19 @@
+  * 'UL' and other type specifiers unilaterally.  We
+  * use the following macros to deal with this.
+  */
++#if defined(__aarch64__) && UM_KERN_PAGE_SIZE < 16384
++#define STUB_CODE_PAGES 4
++#define STUB_DATA_PAGES 8
++#else
++#define STUB_CODE_PAGES 1
++#define STUB_DATA_PAGES 2
++#endif
++#define STUB_CODE_SIZE (STUB_CODE_PAGES * UM_KERN_PAGE_SIZE)
++#define STUB_CODE_MASK (~((unsigned long)STUB_CODE_SIZE - 1UL))
++
+ #define STUB_START stub_start
+ #define STUB_CODE STUB_START
+-#define STUB_DATA (STUB_CODE + UM_KERN_PAGE_SIZE)
++#define STUB_DATA (STUB_CODE + STUB_CODE_SIZE)
+ /*
+  * One page of bookkeeping plus a signal stack. In SECCOMP mode the host kernel
+  * writes a complete signal frame onto that stack when it delivers SIGSYS to the
+@@ -48,12 +58,7 @@
+  * papered over: check_stub_sigstack() compares the two at boot and refuses
+  * SECCOMP mode with a message naming both numbers.
+  */
+-#if defined(__aarch64__) && UM_KERN_PAGE_SIZE < 16384
+-#define STUB_DATA_PAGES 4
+-#else
+-#define STUB_DATA_PAGES 2
+-#endif
+-#define STUB_SIZE ((1 + STUB_DATA_PAGES) * UM_KERN_PAGE_SIZE)
++#define STUB_SIZE ((STUB_CODE_PAGES + STUB_DATA_PAGES) * UM_KERN_PAGE_SIZE)
+ #define STUB_END (STUB_START + STUB_SIZE)
+ 
+ #ifndef __ASSEMBLER__
+diff --git a/arch/um/kernel/dyn.lds.S b/arch/um/kernel/dyn.lds.S
+index cefd7e6f7..bd6461466 100644
+--- a/arch/um/kernel/dyn.lds.S
++++ b/arch/um/kernel/dyn.lds.S
+@@ -84,11 +84,18 @@ SECTIONS
+ 
+     . = ALIGN(PAGE_SIZE);
+   } =0x90909090
++#ifdef CONFIG_UML_ARM64
++  . = ALIGN(16384);
++#else
+   . = ALIGN(PAGE_SIZE);
++#endif
+   .syscall_stub : {
+ 	__syscall_stub_start = .;
+ 	*(.__syscall_stub*)
+ 	__syscall_stub_end = .;
++#ifdef CONFIG_UML_ARM64
++	. = ALIGN(16384);
++#endif
+   }
+   .fini           : {
+     KEEP (*(.fini))
+@@ -188,5 +195,10 @@ SECTIONS
+   DISCARDS
+ }
+ 
++#ifdef CONFIG_UML_ARM64
++ASSERT(__syscall_stub_end - __syscall_stub_start <= 16384,
++       "STUB code must not be larger than 16 KiB");
++#else
+ ASSERT(__syscall_stub_end - __syscall_stub_start <= PAGE_SIZE,
+        "STUB code must not be larger than one page");
++#endif
+diff --git a/arch/um/kernel/physmem.c b/arch/um/kernel/physmem.c
+index 7299cd7c7..e64e0209e 100644
+--- a/arch/um/kernel/physmem.c
++++ b/arch/um/kernel/physmem.c
+@@ -89,7 +89,7 @@ void __init setup_physmem(unsigned long start, unsigned long reserve_end,
+ 	 * from physmem_fd, so it needs to be written out there.
+ 	 */
+ 	os_seek_file(physmem_fd, __pa(__syscall_stub_start));
+-	os_write_file(physmem_fd, __syscall_stub_start, PAGE_SIZE);
++	os_write_file(physmem_fd, __syscall_stub_start, STUB_CODE_SIZE);
+ 
+ 	memblock_add(__pa(start), len);
+ 	memblock_reserve(__pa(start), reserve);
+diff --git a/arch/um/kernel/skas/stub.c b/arch/um/kernel/skas/stub.c
+index 14a148e0d..e7b145cdf 100644
+--- a/arch/um/kernel/skas/stub.c
++++ b/arch/um/kernel/skas/stub.c
+@@ -400,11 +400,11 @@ stub_spare_wait(void)
+ 	if (res != sizeof(init))
+ 		stub_syscall0(__NR_getpid);	/* not allowed here: killed */
+ 
+-	res = stub_syscall6(STUB_MMAP_NR, init.stub_start + UM_KERN_PAGE_SIZE,
++	res = stub_syscall6(STUB_MMAP_NR, init.stub_start + STUB_CODE_SIZE,
+ 			    STUB_DATA_PAGES * UM_KERN_PAGE_SIZE,
+ 			    PROT_READ | PROT_WRITE, MAP_FIXED | MAP_SHARED,
+ 			    3, init.stub_data_offset);
+-	if (res != init.stub_start + UM_KERN_PAGE_SIZE)
++	if (res != init.stub_start + STUB_CODE_SIZE)
+ 		stub_syscall0(__NR_getpid);
+ 
+ 	/* fd 3 stays: it is physmem (STUB_PHYSMEM_FD). */
+diff --git a/arch/um/kernel/skas/stub_exe.c b/arch/um/kernel/skas/stub_exe.c
+index 1dd6e31cb..c9c3e912e 100644
+--- a/arch/um/kernel/skas/stub_exe.c
++++ b/arch/um/kernel/skas/stub_exe.c
+@@ -136,7 +136,7 @@ noinline static void real_init(void)
+ 
+ 	/* map stub code + data */
+ 	res = stub_syscall6(STUB_MMAP_NR,
+-			    init_data.stub_start, UM_KERN_PAGE_SIZE,
++			    init_data.stub_start, STUB_CODE_SIZE,
+ 			    PROT_READ | PROT_EXEC, MAP_FIXED | MAP_SHARED,
+ 			    init_data.stub_code_fd, init_data.stub_code_offset);
+ 	if (res != init_data.stub_start)
+@@ -144,12 +144,12 @@ noinline static void real_init(void)
+ 
+ 	if (init_data.zygote != 2)
+ 	res = stub_syscall6(STUB_MMAP_NR,
+-			    init_data.stub_start + UM_KERN_PAGE_SIZE,
++			    init_data.stub_start + STUB_CODE_SIZE,
+ 			    STUB_DATA_PAGES * UM_KERN_PAGE_SIZE,
+ 			    PROT_READ | PROT_WRITE, MAP_FIXED | MAP_SHARED,
+ 			    init_data.stub_data_fd, init_data.stub_data_offset);
+ 	if (init_data.zygote != 2 &&
+-	    res != init_data.stub_start + UM_KERN_PAGE_SIZE)
++	    res != init_data.stub_start + STUB_CODE_SIZE)
+ 		stub_syscall1(__NR_exit, 12);
+ 
+ 	/* In SECCOMP mode, we only need the signalling FD from now on */
+@@ -166,7 +166,7 @@ noinline static void real_init(void)
+ 	}
+ 
+ 	/* setup signal stack inside stub data */
+-	stack.ss_sp = (void *)init_data.stub_start + UM_KERN_PAGE_SIZE;
++	stack.ss_sp = (void *)init_data.stub_start + STUB_CODE_SIZE;
+ 	stub_syscall2(__NR_sigaltstack, (unsigned long)&stack, 0);
+ 
+ 	/* register signal handlers */
+@@ -246,11 +246,11 @@ noinline static void real_init(void)
+ 			 * view here, hence the cast.
+ 			 */
+ 			BPF_STMT(BPF_ALU | BPF_AND | BPF_K,
+-				 (unsigned int)UM_KERN_PAGE_MASK),
++				 (unsigned int)STUB_CODE_MASK),
+ 
+ 			/* [4] Jump to [6] if the lower bits are not on the expected page */
+ 			BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K,
+-				 (init_data.stub_start) & (unsigned int)UM_KERN_PAGE_MASK,
++				 (init_data.stub_start) & (unsigned int)STUB_CODE_MASK,
+ 				 1, 0),
+ 
+ 			/* [5] Trap call, allow */
+diff --git a/arch/um/kernel/um_arch.c b/arch/um/kernel/um_arch.c
+index 52e104e27..c1cba05b3 100644
+--- a/arch/um/kernel/um_arch.c
++++ b/arch/um/kernel/um_arch.c
+@@ -357,8 +357,8 @@ int __init linux_main(int argc, char **argv, char **envp)
+ 		add_arg(DEFAULT_COMMAND_LINE_CONSOLE);
+ 
+ 	host_task_size = get_top_address(envp);
+-	/* reserve a few pages for the stubs */
+-	stub_start = host_task_size - STUB_SIZE;
++	/* reserve a few pages for the stubs, aligned to STUB_CODE_SIZE */
++	stub_start = (host_task_size - STUB_SIZE) & STUB_CODE_MASK;
+ 	host_task_size = stub_start;
+ 
+ 	/* Limit TASK_SIZE to what is addressable by the page table */
+diff --git a/arch/um/kernel/uml.lds.S b/arch/um/kernel/uml.lds.S
+index 131fe2005..597bd7a77 100644
+--- a/arch/um/kernel/uml.lds.S
++++ b/arch/um/kernel/uml.lds.S
+@@ -68,11 +68,18 @@ SECTIONS
+     *(.gnu.linkonce.t*)
+   }
+ 
++#ifdef CONFIG_UML_ARM64
++  . = ALIGN(16384);
++#else
+   . = ALIGN(PAGE_SIZE);
++#endif
+   .syscall_stub : {
+ 	__syscall_stub_start = .;
+ 	*(.__syscall_stub*)
+ 	__syscall_stub_end = .;
++#ifdef CONFIG_UML_ARM64
++	. = ALIGN(16384);
++#endif
+   }
+ 
+   /*
+-- 
+2.53.0
 
